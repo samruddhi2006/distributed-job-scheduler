@@ -2,11 +2,8 @@ package com.samruddhi.scheduler.entity;
 
 public enum ExecutionStatus {
 
+    PENDING,
     RUNNING,
-
-    SUCCESS,
-
-    FAILED,
-
-    RETRYING
+    COMPLETED,
+    FAILED
 }

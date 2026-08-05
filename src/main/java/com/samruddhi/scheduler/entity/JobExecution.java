@@ -37,9 +37,8 @@ public class JobExecution {
     @Column(nullable = false)
     private Integer attemptNumber;
 
-
+    @Column(columnDefinition = "TEXT")
     private String errorMessage;
-
 
     private LocalDateTime createdAt;
 

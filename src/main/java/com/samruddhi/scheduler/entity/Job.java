@@ -38,6 +38,8 @@ public class Job {
 
     private LocalDateTime updatedAt;
 
+    private LocalDateTime lastExecutedAt;
+
     @PrePersist
     public void onCreate(){
         createdAt = LocalDateTime.now();
