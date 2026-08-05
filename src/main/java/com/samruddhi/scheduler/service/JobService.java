@@ -3,6 +3,7 @@ package com.samruddhi.scheduler.service;
 import com.samruddhi.scheduler.dto.CreateJobRequest;
 import com.samruddhi.scheduler.dto.JobResponse;
 import com.samruddhi.scheduler.entity.Job;
+import com.samruddhi.scheduler.exception.ResourceNotFoundException;
 import com.samruddhi.scheduler.repository.JobRepository;
 import org.springframework.stereotype.Service;
 
@@ -30,14 +31,15 @@ public class JobService {
     public JobResponse getJobById(Long id) {
 
         Job job = jobRepository.findById(id)
-                .orElse(null);
-
-        if (job == null) {
-            return null;
-        }
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Job not found with id " + id
+                        )
+                );
 
         return mapToResponse(job);
     }
+
     public void deleteJob(Long id){
         jobRepository.deleteById(id);
     }
