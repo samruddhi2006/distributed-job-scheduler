@@ -1,6 +1,7 @@
 package com.samruddhi.scheduler.service;
 
 import com.samruddhi.scheduler.dto.CreateJobRequest;
+import com.samruddhi.scheduler.dto.JobResponse;
 import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.repository.JobRepository;
 import org.springframework.stereotype.Service;
@@ -15,23 +16,34 @@ public class JobService {
         this.jobRepository = jobRepository;
     }
 
-    public Job createJob(Job job){
-        return jobRepository.save(job);
-    }
+//    public Job createJob(Job job){
+//        return jobRepository.save(job);
+//    }
 
-    public List<Job> getAllJobs(){
-        return jobRepository.findAll();
-    }
+    public List<JobResponse> getAllJobs() {
 
-    public Job getJobById(Long id){
-        return jobRepository.findById(id).orElse(null);
+        return jobRepository.findAll()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
     }
+    public JobResponse getJobById(Long id) {
 
+        Job job = jobRepository.findById(id)
+                .orElse(null);
+
+        if (job == null) {
+            return null;
+        }
+
+        return mapToResponse(job);
+    }
     public void deleteJob(Long id){
         jobRepository.deleteById(id);
     }
 
-    public Job createJob(CreateJobRequest request){
+    public JobResponse createJob(CreateJobRequest request) {
+
         Job job = Job.builder()
                 .name(request.getName())
                 .description(request.getDescription())
@@ -40,6 +52,21 @@ public class JobService {
                 .status(request.getStatus())
                 .build();
 
-        return jobRepository.save(job);
+        Job savedJob = jobRepository.save(job);
+
+        return mapToResponse(savedJob);
+    }
+
+    private JobResponse mapToResponse(Job job) {
+        return JobResponse.builder()
+                .id(job.getId())
+                .name(job.getName())
+                .description(job.getDescription())
+                .type(job.getType())
+                .scheduleExpression(job.getScheduleExpression())
+                .status(job.getStatus())
+                .createdAt(job.getCreatedAt())
+                .updatedAt(job.getUpdatedAt())
+                .build();
     }
 }
