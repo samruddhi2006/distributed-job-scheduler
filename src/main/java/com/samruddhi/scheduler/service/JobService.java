@@ -2,7 +2,9 @@ package com.samruddhi.scheduler.service;
 
 import com.samruddhi.scheduler.dto.CreateJobRequest;
 import com.samruddhi.scheduler.dto.JobResponse;
+import com.samruddhi.scheduler.dto.UpdateJobRequest;
 import com.samruddhi.scheduler.entity.Job;
+import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.exception.ResourceNotFoundException;
 import com.samruddhi.scheduler.repository.JobRepository;
 import org.springframework.stereotype.Service;
@@ -41,7 +43,43 @@ public class JobService {
     }
 
     public void deleteJob(Long id){
-        jobRepository.deleteById(id);
+
+        Job job = jobRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Job not found with id " + id
+                        )
+                );
+
+        jobRepository.delete(job);
+    }
+
+    public JobResponse pauseJob(Long id){
+
+        Job job = jobRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Job not found with id " + id
+                        )
+                );
+
+        job.setStatus(JobStatus.PAUSED);
+
+        return mapToResponse(jobRepository.save(job));
+    }
+
+    public JobResponse resumeJob(Long id){
+
+        Job job = jobRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Job not found with id " + id
+                        )
+                );
+
+        job.setStatus(JobStatus.ACTIVE);
+
+        return mapToResponse(jobRepository.save(job));
     }
 
     public JobResponse createJob(CreateJobRequest request) {
@@ -57,6 +95,26 @@ public class JobService {
         Job savedJob = jobRepository.save(job);
 
         return mapToResponse(savedJob);
+    }
+
+    public JobResponse updateJob(Long id, UpdateJobRequest request) {
+
+        Job job = jobRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Job not found with id " + id
+                        )
+                );
+
+        job.setName(request.getName());
+        job.setDescription(request.getDescription());
+        job.setType(request.getType());
+        job.setScheduleExpression(request.getScheduleExpression());
+        job.setStatus(request.getStatus());
+
+        Job updatedJob = jobRepository.save(job);
+
+        return mapToResponse(updatedJob);
     }
 
     private JobResponse mapToResponse(Job job) {

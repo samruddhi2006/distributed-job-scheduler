@@ -2,6 +2,7 @@ package com.samruddhi.scheduler.controller;
 
 import com.samruddhi.scheduler.dto.ApiResponse;
 import com.samruddhi.scheduler.dto.CreateJobRequest;
+import com.samruddhi.scheduler.dto.UpdateJobRequest;
 import com.samruddhi.scheduler.service.JobService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
@@ -44,6 +45,26 @@ public class JobController {
                 .body(apiResponse);
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<JobResponse>> updateJob(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateJobRequest request) {
+
+        JobResponse response = jobService.updateJob(id, request);
+
+        ApiResponse<JobResponse> apiResponse =
+                ApiResponse.<JobResponse>builder()
+                        .success(true)
+                        .message("Job updated successfully")
+                        .data(response)
+                        .timestamp(LocalDateTime.now())
+                        .build();
+
+        return ResponseEntity.ok(apiResponse);
+    }
+
+
+
     @GetMapping
     public ResponseEntity<ApiResponse<List<JobResponse>>> getAllJobs() {
 
@@ -76,4 +97,67 @@ public class JobController {
 
         return ResponseEntity.ok(response);
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteJob(
+            @PathVariable Long id) {
+
+        jobService.deleteJob(id);
+
+        ApiResponse<Void> response =
+                ApiResponse.<Void>builder()
+                        .success(true)
+                        .message("Job deleted successfully")
+                        .timestamp(LocalDateTime.now())
+                        .build();
+
+        return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/{id}/pause")
+    public ResponseEntity<ApiResponse<JobResponse>> pauseJob(
+            @PathVariable Long id) {
+
+        JobResponse response = jobService.pauseJob(id);
+
+        ApiResponse<JobResponse> apiResponse =
+                ApiResponse.<JobResponse>builder()
+                        .success(true)
+                        .message("Job paused successfully")
+                        .data(response)
+                        .timestamp(LocalDateTime.now())
+                        .build();
+
+        return ResponseEntity.ok(apiResponse);
+    }
+
+    @PatchMapping("/{id}/resume")
+    public ResponseEntity<ApiResponse<JobResponse>> resumeJob(
+            @PathVariable Long id) {
+
+        JobResponse response = jobService.resumeJob(id);
+
+        ApiResponse<JobResponse> apiResponse =
+                ApiResponse.<JobResponse>builder()
+                        .success(true)
+                        .message("Job resumed successfully")
+                        .data(response)
+                        .timestamp(LocalDateTime.now())
+                        .build();
+
+        return ResponseEntity.ok(apiResponse);
+    }
 }
+
+//
+//POST   /jobs
+//GET    /jobs
+//GET    /jobs/{id}
+//
+//PUT    /jobs/{id}
+//
+//DELETE /jobs/{id}
+//
+//PATCH  /jobs/{id}/pause
+//
+//PATCH  /jobs/{id}/resume
