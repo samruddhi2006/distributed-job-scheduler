@@ -1,6 +1,8 @@
 package com.samruddhi.scheduler.service;
 
 import com.samruddhi.scheduler.dto.JobExecutionResponse;
+import com.samruddhi.scheduler.entity.ExecutionStatus;
+import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.entity.JobExecution;
 import com.samruddhi.scheduler.exception.ResourceNotFoundException;
 import com.samruddhi.scheduler.repository.JobExecutionRepository;
@@ -53,5 +55,21 @@ public class JobExecutionService {
                 .errorMessage(execution.getErrorMessage())
                 .createdAt(execution.getCreatedAt())
                 .build();
+    }
+
+    public JobExecutionResponse createExecution(Job job) {
+
+        JobExecution execution = JobExecution.builder()
+                .job(job)
+                .status(ExecutionStatus.RUNNING)
+                .attemptNumber(1)
+                .build();
+
+
+        JobExecution savedExecution =
+                jobExecutionRepository.save(execution);
+
+
+        return mapToResponse(savedExecution);
     }
 }
