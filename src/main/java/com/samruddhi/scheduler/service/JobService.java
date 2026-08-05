@@ -1,5 +1,6 @@
 package com.samruddhi.scheduler.service;
 
+import com.samruddhi.scheduler.dto.CreateJobRequest;
 import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.repository.JobRepository;
 import org.springframework.stereotype.Service;
@@ -28,5 +29,17 @@ public class JobService {
 
     public void deleteJob(Long id){
         jobRepository.deleteById(id);
+    }
+
+    public Job createJob(CreateJobRequest request){
+        Job job = Job.builder()
+                .name(request.getName())
+                .description(request.getDescription())
+                .type(request.getType())
+                .scheduleExpression(request.getScheduleExpression())
+                .status(request.getStatus())
+                .build();
+
+        return jobRepository.save(job);
     }
 }
