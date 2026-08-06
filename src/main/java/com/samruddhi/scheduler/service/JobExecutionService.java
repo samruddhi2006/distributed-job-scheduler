@@ -102,4 +102,25 @@ public class JobExecutionService {
 
         jobExecutionRepository.save(execution);
     }
+
+    @Transactional
+    public void updateRetryCount(
+            Long executionId,
+            Integer retryCount
+    ) {
+
+        JobExecution execution =
+                jobExecutionRepository.findById(executionId)
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "Execution not found with id "
+                                                + executionId
+                                )
+                        );
+
+
+        execution.setRetryCount(retryCount);
+
+        jobExecutionRepository.save(execution);
+    }
 }

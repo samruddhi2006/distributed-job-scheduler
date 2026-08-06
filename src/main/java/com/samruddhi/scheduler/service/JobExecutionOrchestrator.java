@@ -66,8 +66,14 @@ public class JobExecutionOrchestrator {
                     );
 
 
-            executor.execute(job);
+            log.info(
+                    "Executing job {} attempt {}",
+                    job.getName(),
+                    execution.getRetryCount() + 1
+            );
 
+
+            executor.execute(job);
 
             jobExecutionService.markExecutionCompleted(
                     execution.getId()
@@ -115,16 +121,22 @@ public class JobExecutionOrchestrator {
                     retryService.getNextRetryCount(execution);
 
 
+            jobExecutionService.updateRetryCount(
+                    execution.getId(),
+                    nextRetry
+            );
+
+
             execution.setRetryCount(nextRetry);
 
 
             log.warn(
-                    "Retrying job {} attempt {}/{}",
+                    "Retrying job {} retry {}/{} (next execution attempt {})",
                     job.getName(),
                     nextRetry,
-                    job.getMaxRetries()
+                    job.getMaxRetries(),
+                    nextRetry + 1
             );
-
 
             executeWithRetry(
                     job,
@@ -135,18 +147,18 @@ public class JobExecutionOrchestrator {
         } else {
 
 
+            log.error(
+                    "Job {} failed after {} retry attempts",
+                    job.getName(),
+                    execution.getRetryCount()
+            );
+
+
             jobExecutionService.markExecutionFailed(
                     execution.getId(),
                     exception.getMessage() != null
                             ? exception.getMessage()
                             : "Unknown execution failure"
-            );
-
-
-            log.error(
-                    "Job failed after retries: {}",
-                    job.getName(),
-                    exception
             );
 
         }
