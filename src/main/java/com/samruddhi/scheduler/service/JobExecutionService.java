@@ -17,11 +17,9 @@ public class JobExecutionService {
 
     private final JobExecutionRepository jobExecutionRepository;
 
-
     public JobExecutionService(JobExecutionRepository jobExecutionRepository) {
         this.jobExecutionRepository = jobExecutionRepository;
     }
-
 
     public List<JobExecutionResponse> getExecutionsByJobId(Long jobId) {
 
@@ -30,7 +28,6 @@ public class JobExecutionService {
                 .map(this::mapToResponse)
                 .toList();
     }
-
 
     public JobExecutionResponse getExecutionById(Long id) {
 
@@ -101,5 +98,4 @@ public class JobExecutionService {
 
         jobExecutionRepository.save(execution);
     }
-
 }
