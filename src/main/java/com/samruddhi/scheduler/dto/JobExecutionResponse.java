@@ -14,6 +14,8 @@ public class JobExecutionResponse {
 
     private Long jobId;
 
+    private Long workerId;
+
     private ExecutionStatus status;
 
     private LocalDateTime startTime;

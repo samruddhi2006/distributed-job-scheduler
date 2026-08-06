@@ -47,6 +47,11 @@ public class JobExecutionService {
         return JobExecutionResponse.builder()
                 .id(execution.getId())
                 .jobId(execution.getJob().getId())
+                .workerId(
+                        execution.getWorker() != null
+                                ? execution.getWorker().getId()
+                                : null
+                )
                 .status(execution.getStatus())
                 .startTime(execution.getStartTime())
                 .endTime(execution.getEndTime())

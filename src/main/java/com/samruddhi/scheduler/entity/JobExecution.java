@@ -24,6 +24,11 @@ public class JobExecution {
     private Job job;
 
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "worker_id")
+    private Worker worker;
+
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ExecutionStatus status;
@@ -36,14 +41,18 @@ public class JobExecution {
     @Column(nullable = false)
     private Integer attemptNumber;
 
+
     @Column(columnDefinition = "TEXT")
     private String errorMessage;
 
+
     private LocalDateTime createdAt;
+
 
     @Column(nullable = false)
     @Builder.Default
     private Integer retryCount = 0;
+
 
     @PrePersist
     public void onCreate() {
