@@ -17,21 +17,23 @@ public class JobExecutionOrchestrator {
             LoggerFactory.getLogger(JobExecutionOrchestrator.class);
 
     private final JobExecutionService jobExecutionService;
-
     private final JobExecutorFactory jobExecutorFactory;
-
     private final JobRepository jobRepository;
+    private final RetryService retryService;
+
 
     public JobExecutionOrchestrator(
             JobExecutionService jobExecutionService,
             JobExecutorFactory jobExecutorFactory,
-            JobRepository jobRepository
-    ) {
+            JobRepository jobRepository,
+            RetryService retryService) {
 
         this.jobExecutionService = jobExecutionService;
         this.jobExecutorFactory = jobExecutorFactory;
         this.jobRepository = jobRepository;
+        this.retryService = retryService;
     }
+
 
     public void execute(Job job) {
 
@@ -40,8 +42,21 @@ public class JobExecutionOrchestrator {
                 job.getName()
         );
 
+
         JobExecutionResponse execution =
                 jobExecutionService.createExecution(job);
+
+
+        executeWithRetry(job, execution);
+
+    }
+
+
+
+    private void executeWithRetry(
+            Job job,
+            JobExecutionResponse execution) {
+
 
         try {
 
@@ -50,11 +65,14 @@ public class JobExecutionOrchestrator {
                             job.getType()
                     );
 
+
             executor.execute(job);
+
 
             jobExecutionService.markExecutionCompleted(
                     execution.getId()
             );
+
 
             job.setLastExecutedAt(
                     LocalDateTime.now()
@@ -62,25 +80,77 @@ public class JobExecutionOrchestrator {
 
             jobRepository.save(job);
 
+
             log.info(
                     "Job completed successfully: {}",
                     job.getName()
             );
 
-        } catch (Exception ex) {
+
+        } catch (Exception exception) {
+
+
+            handleFailure(
+                    job,
+                    execution,
+                    exception
+            );
+
+        }
+
+    }
+
+
+
+    private void handleFailure(
+            Job job,
+            JobExecutionResponse execution,
+            Exception exception) {
+
+
+        if (retryService.canRetry(job, execution)) {
+
+
+            int nextRetry =
+                    retryService.getNextRetryCount(execution);
+
+
+            execution.setRetryCount(nextRetry);
+
+
+            log.warn(
+                    "Retrying job {} attempt {}/{}",
+                    job.getName(),
+                    nextRetry,
+                    job.getMaxRetries()
+            );
+
+
+            executeWithRetry(
+                    job,
+                    execution
+            );
+
+
+        } else {
+
 
             jobExecutionService.markExecutionFailed(
                     execution.getId(),
-                    ex.getMessage() != null
-                            ? ex.getMessage()
+                    exception.getMessage() != null
+                            ? exception.getMessage()
                             : "Unknown execution failure"
             );
 
+
             log.error(
-                    "Job execution failed for job: {}",
+                    "Job failed after retries: {}",
                     job.getName(),
-                    ex
+                    exception
             );
+
         }
+
     }
+
 }

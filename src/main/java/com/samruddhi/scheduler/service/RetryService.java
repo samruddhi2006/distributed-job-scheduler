@@ -1,7 +1,7 @@
 package com.samruddhi.scheduler.service;
 
+import com.samruddhi.scheduler.dto.JobExecutionResponse;
 import com.samruddhi.scheduler.entity.Job;
-import com.samruddhi.scheduler.entity.JobExecution;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -14,7 +14,10 @@ public class RetryService {
             LoggerFactory.getLogger(RetryService.class);
 
 
-    public boolean canRetry(Job job, JobExecution execution) {
+    public boolean canRetry(
+            Job job,
+            JobExecutionResponse execution) {
+
 
         Integer currentRetry =
                 execution.getRetryCount() == null
@@ -39,7 +42,10 @@ public class RetryService {
     }
 
 
-    public int getNextRetryCount(JobExecution execution) {
+
+    public int getNextRetryCount(
+            JobExecutionResponse execution) {
+
 
         Integer currentRetry =
                 execution.getRetryCount() == null
@@ -49,4 +55,5 @@ public class RetryService {
 
         return currentRetry + 1;
     }
+
 }

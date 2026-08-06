@@ -53,6 +53,7 @@ public class JobExecutionService {
                 .attemptNumber(execution.getAttemptNumber())
                 .errorMessage(execution.getErrorMessage())
                 .createdAt(execution.getCreatedAt())
+                .retryCount(execution.getRetryCount())
                 .build();
     }
 
@@ -62,6 +63,9 @@ public class JobExecutionService {
                 .job(job)
                 .status(ExecutionStatus.RUNNING)
                 .attemptNumber(1)
+                .retryCount(0)
+                .startTime(LocalDateTime.now())
+                .createdAt(LocalDateTime.now())
                 .build();
 
 

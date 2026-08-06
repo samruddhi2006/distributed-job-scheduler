@@ -25,4 +25,6 @@ public class JobExecutionResponse {
     private String errorMessage;
 
     private LocalDateTime createdAt;
+
+    private Integer retryCount;
 }
