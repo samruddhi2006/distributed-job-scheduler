@@ -158,6 +158,22 @@ public class WorkerService {
     }
 
     /**
+     * Internal use only.
+     * Returns active worker entities for job dispatching.
+     */
+    public List<Worker> getActiveWorkerEntities() {
+
+        return workerRepository.findAll()
+                .stream()
+                .filter(worker ->
+                        worker.getStatus()
+                                == WorkerStatus.ACTIVE
+                )
+                .toList();
+
+    }
+
+    /**
      * Find worker by id.
      */
     public WorkerResponse getWorkerById(
@@ -177,6 +193,20 @@ public class WorkerService {
 
         return mapToResponse(worker);
 
+    }
+
+    /**
+     * Internal service use.
+     * Returns Worker entity for internal processing.
+     */
+    public Worker getWorkerEntityById(Long id) {
+
+        return workerRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Worker not found with id " + id
+                        )
+                );
     }
 
     private WorkerResponse mapToResponse(

@@ -4,6 +4,7 @@ import com.samruddhi.scheduler.dto.JobExecutionResponse;
 import com.samruddhi.scheduler.entity.ExecutionStatus;
 import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.entity.JobExecution;
+import com.samruddhi.scheduler.entity.Worker;
 import com.samruddhi.scheduler.exception.ResourceNotFoundException;
 import com.samruddhi.scheduler.repository.JobExecutionRepository;
 import org.springframework.stereotype.Service;
@@ -62,16 +63,21 @@ public class JobExecutionService {
                 .build();
     }
 
-    public JobExecutionResponse createExecution(Job job) {
+    public JobExecutionResponse createExecution(
+            Job job,
+            Worker worker
+    ) {
 
-        JobExecution execution = JobExecution.builder()
-                .job(job)
-                .status(ExecutionStatus.RUNNING)
-                .attemptNumber(1)
-                .retryCount(0)
-                .startTime(LocalDateTime.now())
-                .createdAt(LocalDateTime.now())
-                .build();
+        JobExecution execution =
+                JobExecution.builder()
+                        .job(job)
+                        .worker(worker)
+                        .status(ExecutionStatus.RUNNING)
+                        .attemptNumber(1)
+                        .retryCount(0)
+                        .startTime(LocalDateTime.now())
+                        .createdAt(LocalDateTime.now())
+                        .build();
 
 
         JobExecution savedExecution =

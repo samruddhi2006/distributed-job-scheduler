@@ -2,6 +2,7 @@ package com.samruddhi.scheduler.service;
 
 import com.samruddhi.scheduler.dto.JobExecutionResponse;
 import com.samruddhi.scheduler.entity.Job;
+import com.samruddhi.scheduler.entity.Worker;
 import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.worker.JobExecutor;
 import org.slf4j.Logger;
@@ -16,6 +17,7 @@ public class JobExecutionOrchestrator {
     private static final Logger log =
             LoggerFactory.getLogger(JobExecutionOrchestrator.class);
 
+
     private final JobExecutionService jobExecutionService;
     private final JobExecutorFactory jobExecutorFactory;
     private final JobRepository jobRepository;
@@ -26,28 +28,42 @@ public class JobExecutionOrchestrator {
             JobExecutionService jobExecutionService,
             JobExecutorFactory jobExecutorFactory,
             JobRepository jobRepository,
-            RetryService retryService) {
+            RetryService retryService
+    ) {
 
         this.jobExecutionService = jobExecutionService;
         this.jobExecutorFactory = jobExecutorFactory;
         this.jobRepository = jobRepository;
         this.retryService = retryService;
+
     }
 
 
-    public void execute(Job job) {
+    public void execute(
+            Job job,
+            Worker worker
+    ) {
+
 
         log.info(
-                "Executing scheduled job: {}",
-                job.getName()
+                "Executing scheduled job: {} on worker {}",
+                job.getName(),
+                worker.getWorkerName()
         );
 
 
         JobExecutionResponse execution =
-                jobExecutionService.createExecution(job);
+                jobExecutionService.createExecution(
+                        job,
+                        worker
+                );
 
 
-        executeWithRetry(job, execution);
+        executeWithRetry(
+                job,
+                execution,
+                worker
+        );
 
     }
 
@@ -55,10 +71,13 @@ public class JobExecutionOrchestrator {
 
     private void executeWithRetry(
             Job job,
-            JobExecutionResponse execution) {
+            JobExecutionResponse execution,
+            Worker worker
+    ) {
 
 
         try {
+
 
             JobExecutor executor =
                     jobExecutorFactory.getExecutor(
@@ -67,24 +86,30 @@ public class JobExecutionOrchestrator {
 
 
             log.info(
-                    "Executing job {} attempt {}",
+                    "Executing job {} attempt {} on worker {}",
                     job.getName(),
-                    execution.getRetryCount() + 1
+                    execution.getRetryCount() + 1,
+                    worker.getWorkerName()
             );
 
 
             executor.execute(job);
+
+
 
             jobExecutionService.markExecutionCompleted(
                     execution.getId()
             );
 
 
+
             job.setLastExecutedAt(
                     LocalDateTime.now()
             );
 
+
             jobRepository.save(job);
+
 
 
             log.info(
@@ -99,6 +124,7 @@ public class JobExecutionOrchestrator {
             handleFailure(
                     job,
                     execution,
+                    worker,
                     exception
             );
 
@@ -111,7 +137,9 @@ public class JobExecutionOrchestrator {
     private void handleFailure(
             Job job,
             JobExecutionResponse execution,
-            Exception exception) {
+            Worker worker,
+            Exception exception
+    ) {
 
 
         if (retryService.canRetry(job, execution)) {
@@ -121,26 +149,33 @@ public class JobExecutionOrchestrator {
                     retryService.getNextRetryCount(execution);
 
 
+
             jobExecutionService.updateRetryCount(
                     execution.getId(),
                     nextRetry
             );
 
 
+
             execution.setRetryCount(nextRetry);
 
 
+
             log.warn(
-                    "Retrying job {} retry {}/{} (next execution attempt {})",
+                    "Retrying job {} on worker {} retry {}/{} (next attempt {})",
                     job.getName(),
+                    worker.getWorkerName(),
                     nextRetry,
                     job.getMaxRetries(),
                     nextRetry + 1
             );
 
+
+
             executeWithRetry(
                     job,
-                    execution
+                    execution,
+                    worker
             );
 
 
@@ -148,10 +183,12 @@ public class JobExecutionOrchestrator {
 
 
             log.error(
-                    "Job {} failed after {} retry attempts",
+                    "Job {} failed after {} retry attempts on worker {}",
                     job.getName(),
-                    execution.getRetryCount()
+                    execution.getRetryCount(),
+                    worker.getWorkerName()
             );
+
 
 
             jobExecutionService.markExecutionFailed(
