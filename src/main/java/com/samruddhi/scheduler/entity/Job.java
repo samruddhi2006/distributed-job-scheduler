@@ -30,6 +30,14 @@ public class Job {
     @Column(nullable = false)
     private String scheduleExpression;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer maxRetries = 3;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer retryDelaySeconds = 60;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private JobStatus status;

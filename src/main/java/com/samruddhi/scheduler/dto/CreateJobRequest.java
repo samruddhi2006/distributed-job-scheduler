@@ -22,4 +22,7 @@ public class CreateJobRequest {
 
     @NotNull
     private JobStatus status;
+
+    private Integer maxRetries;
+    private Integer retryDelaySeconds;
 }

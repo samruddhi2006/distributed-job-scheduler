@@ -90,6 +90,16 @@ public class JobService {
                 .type(request.getType())
                 .scheduleExpression(request.getScheduleExpression())
                 .status(request.getStatus())
+                .maxRetries(
+                        request.getMaxRetries() != null
+                                ? request.getMaxRetries()
+                                : 3
+                )
+                .retryDelaySeconds(
+                        request.getRetryDelaySeconds() != null
+                                ? request.getRetryDelaySeconds()
+                                : 60
+                )
                 .build();
 
         Job savedJob = jobRepository.save(job);
@@ -110,6 +120,13 @@ public class JobService {
         job.setDescription(request.getDescription());
         job.setType(request.getType());
         job.setScheduleExpression(request.getScheduleExpression());
+        job.setMaxRetries(
+                request.getMaxRetries()
+        );
+
+        job.setRetryDelaySeconds(
+                request.getRetryDelaySeconds()
+        );
         job.setStatus(request.getStatus());
 
         Job updatedJob = jobRepository.save(job);
@@ -118,6 +135,7 @@ public class JobService {
     }
 
     private JobResponse mapToResponse(Job job) {
+
         return JobResponse.builder()
                 .id(job.getId())
                 .name(job.getName())
@@ -125,6 +143,8 @@ public class JobService {
                 .type(job.getType())
                 .scheduleExpression(job.getScheduleExpression())
                 .status(job.getStatus())
+                .maxRetries(job.getMaxRetries())
+                .retryDelaySeconds(job.getRetryDelaySeconds())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
                 .build();

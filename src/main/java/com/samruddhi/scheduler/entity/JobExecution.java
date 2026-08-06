@@ -33,7 +33,6 @@ public class JobExecution {
 
     private LocalDateTime endTime;
 
-
     @Column(nullable = false)
     private Integer attemptNumber;
 
@@ -42,6 +41,9 @@ public class JobExecution {
 
     private LocalDateTime createdAt;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer retryCount = 0;
 
     @PrePersist
     public void onCreate() {
