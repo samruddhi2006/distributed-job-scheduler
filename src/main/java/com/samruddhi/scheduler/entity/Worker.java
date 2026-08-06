@@ -40,11 +40,15 @@ public class Worker {
     @PrePersist
     public void onCreate(){
 
-        createdAt = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now();
 
-        updatedAt = LocalDateTime.now();
+        createdAt = now;
+        updatedAt = now;
+        lastHeartbeat = now;
 
-        lastHeartbeat = LocalDateTime.now();
+        if(status == null){
+            status = WorkerStatus.ACTIVE;
+        }
     }
 
     @PreUpdate
