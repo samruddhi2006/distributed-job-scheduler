@@ -1606,7 +1606,7 @@ Failure tests
 Concurrency tests
 Failover tests
 
-
+<!--
 ---
 
 # 43. Important Interview Questions
@@ -1825,32 +1825,32 @@ Scheduling and execution are separated into scheduler and worker responsibilitie
 
 **COMPLETE**
 
-Job Management             ✅
-Scheduling                 ✅
-Worker Management          ✅
-Heartbeat                 ✅
-Worker Communication       ✅
-Job Execution              ✅
-Execution Tracking         ✅
-Execution History          ✅
-Retry Mechanism            ✅
-Failure Handling           ✅
-REST APIs                  ✅
+Job Management             
+Scheduling                 
+Worker Management          
+Heartbeat                 
+Worker Communication       
+Job Execution              
+Execution Tracking         
+Execution History         
+Retry Mechanism            
+Failure Handling           
+REST APIs                  
 
 
 ## Advanced Distributed Features
 
 **Future Enhancements**
 
-Persistent Retry Delay     ⏳
-Worker Failover            ⏳
-Distributed Locking        ⏳
-Advanced Idempotency       ⏳
-Advanced Concurrency       ⏳
-Execution Pagination       ⏳
-Metrics/Observability      ⏳
-Automated Test Suite       ⏳
-Production Hardening       ⏳
+Persistent Retry Delay     
+Worker Failover            
+Distributed Locking        
+Advanced Idempotency       
+Advanced Concurrency       
+Execution Pagination       
+Metrics/Observability      
+Automated Test Suite       
+Production Hardening       
 
 
 ---
@@ -1899,6 +1899,7 @@ The resulting architecture provides a solid foundation for extending the applica
 > "I built a distributed job scheduler using Spring Boot where scheduling and execution are separated between a scheduler and worker process. Jobs contain their schedule, type, status, and retry configuration. The scheduler detects when a job is due, creates an execution record, selects a worker, and communicates with it over HTTP. The worker receives the execution request, selects the appropriate executor using a factory, and executes the job. The result is returned to the scheduler, which marks the execution as completed or enters the retry flow if execution fails. I track both attempt number and retry count and persist execution history in the database. I also implemented worker registration and heartbeat tracking. The current version is a functional MVP, while distributed locking, persistent delayed retries, worker failover, idempotency, and advanced concurrency are identified as future production-hardening features."
 
 ---
+
 
 # 48. Repository Structure
 
@@ -1958,6 +1959,7 @@ src/
 The exact package contents may evolve as additional features are added.
 
 ---
+-->
 
 # 49. Conclusion
 
