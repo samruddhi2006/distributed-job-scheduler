@@ -7,10 +7,10 @@ import org.springframework.stereotype.Component;
 public class ScriptJobExecutor implements JobExecutor {
 
     @Override
-    public void execute(Job job){
+    public void execute(Job job) {
 
         System.out.println(
-                "Executing SCRIPT job: "+ job.getName()
+                "Executing SCRIPT job: " + job.getName()
         );
     }
 }

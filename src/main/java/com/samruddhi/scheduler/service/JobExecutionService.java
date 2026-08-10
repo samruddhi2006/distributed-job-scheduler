@@ -129,9 +129,34 @@ public class JobExecutionService {
                                 )
                         );
 
-
         execution.setRetryCount(retryCount);
 
         jobExecutionRepository.save(execution);
     }
+
+    @Transactional
+    public JobExecutionResponse moveToNextAttempt(Long executionId) {
+
+        JobExecution execution =
+                jobExecutionRepository.findById(executionId)
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "Execution not found with id "
+                                                + executionId
+                                )
+                        );
+
+        execution.moveToNextAttempt();
+
+        execution.setStatus(ExecutionStatus.RUNNING);
+        execution.setEndTime(null);
+        execution.setErrorMessage(null);
+
+        JobExecution savedExecution =
+                jobExecutionRepository.save(execution);
+
+        return mapToResponse(savedExecution);
+    }
+
+
 }

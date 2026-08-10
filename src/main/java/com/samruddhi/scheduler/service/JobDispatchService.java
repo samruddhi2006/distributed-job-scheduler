@@ -32,12 +32,10 @@ public class JobDispatchService {
             WorkerResponse workerResponse
     ) {
 
-
         Worker worker =
                 workerService.getWorkerEntityById(
                         workerResponse.getId()
                 );
-
 
         jobExecutionOrchestrator.execute(
                 job,

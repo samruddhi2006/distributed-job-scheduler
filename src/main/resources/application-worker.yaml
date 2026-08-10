@@ -1,0 +1,7 @@
+server:
+  port: 8081
+
+worker:
+  name: worker-1
+  host: localhost
+  port: 8081

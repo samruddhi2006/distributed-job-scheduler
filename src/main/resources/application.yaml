@@ -20,6 +20,11 @@ spring:
 server:
   port: 8080
 
+worker:
+  name: worker-1
+  host: localhost
+  port: 8081
+
 
 logging:
   level:

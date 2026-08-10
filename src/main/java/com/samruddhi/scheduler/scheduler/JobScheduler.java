@@ -10,31 +10,22 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
-
+import org.springframework.context.annotation.Profile;
 
 @Component
+@Profile("scheduler")
 public class JobScheduler {
-
-
     private static final Logger log =
             LoggerFactory.getLogger(JobScheduler.class);
 
-
-
     private final JobRepository jobRepository;
-
 
     private final ScheduleEvaluator scheduleEvaluator;
 
-
     private final WorkerSelectionService workerSelectionService;
 
-
     private final JobDispatchService jobDispatchService;
-
-
 
     public JobScheduler(
             JobRepository jobRepository,
@@ -49,9 +40,6 @@ public class JobScheduler {
         this.jobDispatchService = jobDispatchService;
 
     }
-
-
-
 
     @Scheduled(fixedDelay = 60000)
     public void runScheduler() {
@@ -71,72 +59,70 @@ public class JobScheduler {
 
     }
 
-
-
-
-
     private void processJobs() {
 
-
-        log.info(
-                "Scheduler started..."
-        );
-
-
+        log.info("Scheduler started...");
 
         List<Job> activeJobs =
-                jobRepository.findByStatus(
-                        JobStatus.ACTIVE
-                );
-
-
+                jobRepository.findByStatus(JobStatus.ACTIVE);
 
         log.info(
                 "Active jobs found: {}",
                 activeJobs.size()
         );
 
-
-
-
         for (Job job : activeJobs) {
 
+            try {
 
-            if (!scheduleEvaluator.isDue(job)) {
+                if (!scheduleEvaluator.isDue(job)) {
 
+                    log.debug(
+                            "Skipping job {} because schedule is not due",
+                            job.getName()
+                    );
 
-                log.debug(
-                        "Skipping job {} because schedule is not due",
-                        job.getName()
+                    continue;
+                }
+
+                WorkerResponse worker;
+
+                try {
+
+                    worker =
+                            workerSelectionService.selectWorker();
+
+                } catch (IllegalStateException ex) {
+
+                    log.warn(
+                            "No active worker available for job {}",
+                            job.getName()
+                    );
+
+                    continue;
+                }
+
+                log.info(
+                        "Dispatching job {} to worker {}",
+                        job.getName(),
+                        worker.getWorkerName()
                 );
 
+                jobDispatchService.dispatch(
+                        job,
+                        worker
+                );
 
-                continue;
+            } catch (Exception ex) {
+
+                log.error(
+                        "Failed to process job {}",
+                        job.getName(),
+                        ex
+                );
 
             }
-
-
-
-            WorkerResponse worker =
-                    workerSelectionService.selectWorker();
-
-
-
-            log.info(
-                    "Dispatching job {} to worker {}",
-                    job.getName(),
-                    worker.getWorkerName()
-            );
-
-
-
-            jobDispatchService.dispatch(
-                    job,
-                    worker
-            );
-
         }
-
     }
 
 }

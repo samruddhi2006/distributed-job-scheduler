@@ -8,24 +8,18 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-
 @Service
 public class WorkerSelectionService {
-
 
     private static final Logger log =
             LoggerFactory.getLogger(
                     WorkerSelectionService.class
             );
 
-
     private final WorkerService workerService;
-
 
     private final AtomicInteger counter =
             new AtomicInteger(0);
-
-
 
     public WorkerSelectionService(
             WorkerService workerService
@@ -35,15 +29,10 @@ public class WorkerSelectionService {
 
     }
 
-
-
     public WorkerResponse selectWorker() {
-
 
         List<WorkerResponse> workers =
                 workerService.getActiveWorkers();
-
-
 
         if (workers.isEmpty()) {
 
@@ -53,26 +42,19 @@ public class WorkerSelectionService {
 
         }
 
-
-
         int index =
                 Math.abs(
                         counter.getAndIncrement()
                 )
                         % workers.size();
 
-
-
         WorkerResponse selectedWorker =
                 workers.get(index);
-
-
 
         log.info(
                 "Selected worker {} for execution",
                 selectedWorker.getWorkerName()
         );
-
 
         return selectedWorker;
 

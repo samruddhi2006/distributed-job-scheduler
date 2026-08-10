@@ -1,0 +1,6 @@
+server:
+  port: 8080
+
+logging:
+  level:
+    com.samruddhi.scheduler.scheduler.JobScheduler: DEBUG
