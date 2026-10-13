@@ -1,0 +1,122 @@
+package com.samruddhi.scheduler.service;
+
+import com.samruddhi.scheduler.entity.*;
+import com.samruddhi.scheduler.repository.JobAttemptRepository;
+import com.samruddhi.scheduler.repository.JobRunRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+public class JobRunService {
+
+    private static final Logger log = LoggerFactory.getLogger(JobRunService.class);
+
+    private final JobRunRepository runRepository;
+    private final JobAttemptRepository attemptRepository;
+    private final RetryPolicy retryPolicy;
+
+    public JobRunService(JobRunRepository runRepository,
+                         JobAttemptRepository attemptRepository,
+                         RetryPolicy retryPolicy) {
+        this.runRepository = runRepository;
+        this.attemptRepository = attemptRepository;
+        this.retryPolicy = retryPolicy;
+    }
+
+    /**
+     * Creates the logical run for an occurrence (I1). Exactly-once per
+     * (job_id, occurrence_key): concurrent creators race on the UNIQUE
+     * constraint; losers get the existing row.
+     */
+    @Transactional
+    public JobRun getOrCreateRun(Job job, String occurrenceKey, int maxAttempts) {
+        Optional<JobRun> existing = runRepository.findByJobIdAndOccurrenceKey(job.getId(), occurrenceKey);
+        if (existing.isPresent()) return existing.get();
+        try {
+            JobRun run = JobRun.builder()
+                    .job(job)
+                    .occurrenceKey(occurrenceKey)
+                    .status(RunStatus.QUEUED)
+                    .attemptCount(0)
+                    .maxAttempts(maxAttempts)
+                    .nextAttemptAt(LocalDateTime.now())
+                    .build();
+            return runRepository.saveAndFlush(run);
+        } catch (DataIntegrityViolationException e) {
+            log.debug("Run already exists for job {} occurrence {}", job.getId(), occurrenceKey);
+            return runRepository.findByJobIdAndOccurrenceKey(job.getId(), occurrenceKey)
+                    .orElseThrow(() -> e);
+        }
+    }
+
+    /** Records a terminal attempt row (append-only) and advances the run accordingly. */
+    @Transactional
+    public void recordAttemptResult(JobRun run, Worker worker, UUID leaseToken,
+                                    int attemptNumber, boolean success, String output, String error) {
+        JobAttempt attempt = JobAttempt.builder()
+                .run(run)
+                .attemptNumber(attemptNumber)
+                .worker(worker)
+                .leaseToken(leaseToken)
+                .status(success ? AttemptStatus.SUCCEEDED : AttemptStatus.FAILED)
+                .output(truncate(output))
+                .error(truncate(error))
+                .endedAt(LocalDateTime.now())
+                .build();
+        attemptRepository.save(attempt);
+
+        JobRun fresh = runRepository.findById(run.getId())
+                .orElseThrow(() -> new IllegalStateException("Run vanished: " + run.getId()));
+        // Fencing check: only the current lease owner may transition the run.
+        if (fresh.getLeaseToken() != null && !fresh.getLeaseToken().equals(leaseToken)) {
+            log.warn("Stale lease ack rejected for run {} (fencing mismatch)", run.getId());
+            return;
+        }
+        if (success) {
+            fresh.setStatus(RunStatus.SUCCEEDED);
+            fresh.setNextAttemptAt(null);
+        } else {
+            int attemptsMade = fresh.getAttemptCount() == null ? attemptNumber : Math.max(fresh.getAttemptCount(), attemptNumber);
+            fresh.setAttemptCount(attemptsMade);
+            if (attemptsMade >= fresh.getMaxAttempts()) {
+                fresh.setStatus(RunStatus.FAILED);
+                fresh.setNextAttemptAt(null);
+            } else {
+                // zero-based retry index = attemptsMade (attempt 1 done -> n=0 for next delay)
+                fresh.setStatus(RunStatus.QUEUED);
+                fresh.setNextAttemptAt(retryPolicy.nextAttemptAt(attemptsMade));
+                fresh.setLeaseToken(null);
+                fresh.setOwnerWorker(null);
+            }
+        }
+        runRepository.save(fresh);
+    }
+
+    @Transactional
+    public void markCancelled(Long runId) {
+        runRepository.findById(runId).ifPresent(r -> {
+            r.setStatus(RunStatus.CANCELLED);
+            r.setNextAttemptAt(null);
+            runRepository.save(r);
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public List<JobRun> dueRetries(LocalDateTime now, int limit) {
+        List<JobRun> due = runRepository.findByStatusAndNextAttemptAtBefore(RunStatus.QUEUED, now);
+        return due.stream().limit(limit).toList();
+    }
+
+    private String truncate(String s) {
+        if (s == null) return null;
+        return s.length() <= 65536 ? s : s.substring(0, 65536) + "...[truncated]";
+    }
+}

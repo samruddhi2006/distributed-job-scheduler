@@ -41,7 +41,7 @@ public class JobScheduler {
 
     }
 
-    @Scheduled(fixedDelay = 60000)
+    @Scheduled(fixedDelayString = "${scheduler.poll-ms:15000}")
     public void runScheduler() {
 
         try {
