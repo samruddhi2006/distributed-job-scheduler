@@ -1,0 +1,74 @@
+# Local distributed run: PostgreSQL + 1 scheduler + 2 workers.
+# Copy .env.example to .env and set real secrets before use.
+name: distributed-job-scheduler
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: job_scheduler
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASS:-admin}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d job_scheduler"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  scheduler:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: scheduler
+      DB_URL: jdbc:postgresql://postgres:5432/job_scheduler
+      DB_USER: postgres
+      DB_PASS: ${DB_PASS:-admin}
+      APP_ADMIN_USER: ${APP_ADMIN_USER:-admin}
+      APP_ADMIN_PASS: ${APP_ADMIN_PASS:-admin123}
+      WORKER_TOKEN: ${WORKER_TOKEN:-change-me-worker-token}
+      DISPATCH_MODE: ${DISPATCH_MODE:-legacy}
+    ports:
+      - "8080:8080"
+
+  worker-1:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: worker
+      DB_URL: jdbc:postgresql://postgres:5432/job_scheduler
+      DB_USER: postgres
+      DB_PASS: ${DB_PASS:-admin}
+      WORKER_NAME: worker-1
+      WORKER_HOST: worker-1
+      WORKER_PORT: 8081
+      WORKER_TOKEN: ${WORKER_TOKEN:-change-me-worker-token}
+    ports:
+      - "8081:8081"
+
+  worker-2:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: worker
+      DB_URL: jdbc:postgresql://postgres:5432/job_scheduler
+      DB_USER: postgres
+      DB_PASS: ${DB_PASS:-admin}
+      WORKER_NAME: worker-2
+      WORKER_HOST: worker-2
+      WORKER_PORT: 8081
+      WORKER_TOKEN: ${WORKER_TOKEN:-change-me-worker-token}
+    ports:
+      - "8082:8081"
+
+volumes:
+  pgdata:

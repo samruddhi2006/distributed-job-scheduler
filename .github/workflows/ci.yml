@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: 17
+          distribution: temurin
+          cache: maven
+
+      - name: Unit tests
+        run: mvn -B test -Dtest='RetryServiceTest,WorkerSelectionServiceTest,CronValidationTest,ApiJobExecutorTest,ExecutorGuardTest,RetryPolicyTest,LeaseClaimServiceTest,OccurrenceKeyGeneratorTest,DueRunDispatcherTest,SchedulingServiceTest,RunOpsServiceTest,RedactionUtilTest' -DfailIfNoTests=false
+
+      - name: Integration tests (Testcontainers, needs Docker)
+        run: mvn -B verify -Dci.it=true
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true"
+
+      - name: Compose smoke (scheduler + 2 workers)
+        run: |
+          cp -n .env.example .env || true
+          docker compose up -d --build postgres scheduler worker-1 worker-2
+          for i in $(seq 1 24); do
+            curl -sf http://localhost:8080/actuator/health && break || sleep 5
+          done
+          curl -sf http://localhost:8080/actuator/health
+          docker compose down -v
