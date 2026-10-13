@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Lease reconciler (Phase 4). Recovers RUNNING runs whose lease expired:
@@ -43,16 +44,39 @@ public class LeaseReconciler {
         try {
             List<JobRun> expired = runRepository.findByStatusAndLeaseExpiresAtBefore(RunStatus.RUNNING, LocalDateTime.now());
             for (JobRun run : expired) {
-                // Mark latest non-terminal attempt TIMED_OUT (history preserved).
+                // Correction 2: the expired claim holds a RESERVED attempt slot
+                // (attempt_count was incremented at claim time). If no attempt row
+                // exists for it — e.g. ambiguous timeout where the worker may have
+                // started but never acked — record a TIMED_OUT row so history is
+                // complete and the slot is never silently reused.
+                UUID expiredToken = run.getLeaseToken();
+                int reserved = run.getAttemptCount() == null ? 0 : run.getAttemptCount();
                 List<JobAttempt> attempts = attemptRepository.findByRunIdOrderByAttemptNumberAsc(run.getId());
-                for (int i = attempts.size() - 1; i >= 0; i--) {
-                    JobAttempt a = attempts.get(i);
-                    if (a.getStatus() == AttemptStatus.CLAIMED || a.getStatus() == AttemptStatus.RUNNING) {
-                        a.setStatus(AttemptStatus.TIMED_OUT);
-                        a.setEndedAt(LocalDateTime.now());
-                        a.setError("Lease expired; presumed orphaned (side effects may still have run)");
-                        attemptRepository.save(a);
-                        break;
+                boolean slotRecorded = attempts.stream()
+                        .anyMatch(a -> a.getAttemptNumber() != null && a.getAttemptNumber() == reserved);
+                if (!slotRecorded && reserved > 0 && expiredToken != null) {
+                    JobAttempt orphan = JobAttempt.builder()
+                            .run(run)
+                            .attemptNumber(reserved)
+                            .worker(run.getOwnerWorker())
+                            .leaseToken(expiredToken)
+                            .status(AttemptStatus.TIMED_OUT)
+                            .error("Lease expired; worker may still have executed (ambiguous outcome)")
+                            .endedAt(LocalDateTime.now())
+                            .build();
+                    attemptRepository.save(orphan);
+                    attempts = attemptRepository.findByRunIdOrderByAttemptNumberAsc(run.getId());
+                } else {
+                    // Mark latest non-terminal attempt TIMED_OUT (history preserved).
+                    for (int i = attempts.size() - 1; i >= 0; i--) {
+                        JobAttempt a = attempts.get(i);
+                        if (a.getStatus() == AttemptStatus.CLAIMED || a.getStatus() == AttemptStatus.RUNNING) {
+                            a.setStatus(AttemptStatus.TIMED_OUT);
+                            a.setEndedAt(LocalDateTime.now());
+                            a.setError("Lease expired; presumed orphaned (side effects may still have run)");
+                            attemptRepository.save(a);
+                            break;
+                        }
                     }
                 }
                 run.setStatus(RunStatus.QUEUED);

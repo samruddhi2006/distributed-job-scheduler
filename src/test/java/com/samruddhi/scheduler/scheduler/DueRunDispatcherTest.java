@@ -1,0 +1,134 @@
+package com.samruddhi.scheduler.scheduler;
+
+import com.samruddhi.scheduler.client.WorkerClient;
+import com.samruddhi.scheduler.entity.Job;
+import com.samruddhi.scheduler.entity.JobRun;
+import com.samruddhi.scheduler.entity.JobStatus;
+import com.samruddhi.scheduler.entity.JobType;
+import com.samruddhi.scheduler.entity.RunStatus;
+import com.samruddhi.scheduler.entity.Worker;
+import com.samruddhi.scheduler.exception.WorkerCommunicationException;
+import com.samruddhi.scheduler.repository.JobRunRepository;
+import com.samruddhi.scheduler.service.JobRunService;
+import com.samruddhi.scheduler.service.LeaseClaimService;
+import com.samruddhi.scheduler.service.WorkerSelectionService;
+import com.samruddhi.scheduler.service.WorkerService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class DueRunDispatcherTest {
+
+    @Mock JobRunRepository runRepository;
+    @Mock JobRunService jobRunService;
+    @Mock LeaseClaimService claimService;
+    @Mock WorkerSelectionService selectionService;
+    @Mock WorkerService workerService;
+    @Mock WorkerClient workerClient;
+
+    @InjectMocks DueRunDispatcher dispatcher;
+
+    private Job job(boolean allowOverlap) {
+        return Job.builder().id(9L).name("j").type(JobType.API)
+                .scheduleExpression("0 * * * * *").status(JobStatus.ACTIVE)
+                .allowOverlap(allowOverlap).maxRetries(3).build();
+    }
+
+    private JobRun run(Job job) {
+        JobRun r = JobRun.builder().id(1L).occurrenceKey("cron:UTC:20261013T000000")
+                .status(RunStatus.QUEUED).attemptCount(0).maxAttempts(4).build();
+        r.setJob(job);
+        return r;
+    }
+
+    @Test
+    void defersWhenOverlapBlocked() {
+        JobRun r = run(job(false));
+        when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
+        when(runRepository.existsByJobIdAndStatusIn(9L, List.of(RunStatus.RUNNING))).thenReturn(true);
+        assertFalse(dispatcher.dispatchDueRun(1L));
+        verifyNoInteractions(selectionService, claimService, workerClient);
+    }
+
+    @Test
+    void leavesQueuedWhenNoWorker() {
+        JobRun r = run(job(true));
+        when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
+        when(selectionService.selectWorker()).thenThrow(new IllegalStateException("none"));
+        assertFalse(dispatcher.dispatchDueRun(1L));
+        verifyNoInteractions(claimService, workerClient);
+    }
+
+    @Test
+    void lostClaimRaceSkipsDispatch() {
+        JobRun r = run(job(true));
+        when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
+        var selected = com.samruddhi.scheduler.dto.WorkerResponse.builder().id(7L).workerName("w").build();
+        when(selectionService.selectWorker()).thenReturn(selected);
+        when(workerService.getWorkerEntityById(7L)).thenReturn(Worker.builder().id(7L).workerName("w").build());
+        when(claimService.claimDueRun(anyLong(), any())).thenReturn(Optional.empty());
+        assertFalse(dispatcher.dispatchDueRun(1L));
+        verifyNoInteractions(workerClient, jobRunService);
+    }
+
+    @Test
+    void provenUnsentReleasesSlot() {
+        JobRun r = run(job(true));
+        when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
+        var selected = com.samruddhi.scheduler.dto.WorkerResponse.builder().id(7L).workerName("w").build();
+        when(selectionService.selectWorker()).thenReturn(selected);
+        Worker w = Worker.builder().id(7L).workerName("w").build();
+        when(workerService.getWorkerEntityById(7L)).thenReturn(w);
+        var token = java.util.UUID.randomUUID();
+        when(claimService.claimDueRun(anyLong(), any()))
+                .thenReturn(Optional.of(new LeaseClaimService.Claim(1L, token, 1L, 1)));
+        when(workerClient.executeJob(any(), any()))
+                .thenThrow(new WorkerCommunicationException("down", new ConnectException("refused")));
+        assertFalse(dispatcher.dispatchDueRun(1L));
+        verify(claimService).releaseUnsentClaim(1L, token);
+        verifyNoInteractions(jobRunService);
+    }
+
+    @Test
+    void ambiguousTimeoutLeavesRunForReconciler() {
+        JobRun r = run(job(true));
+        when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
+        var selected = com.samruddhi.scheduler.dto.WorkerResponse.builder().id(7L).workerName("w").build();
+        when(selectionService.selectWorker()).thenReturn(selected);
+        Worker w = Worker.builder().id(7L).workerName("w").build();
+        when(workerService.getWorkerEntityById(7L)).thenReturn(w);
+        var token = java.util.UUID.randomUUID();
+        when(claimService.claimDueRun(anyLong(), any()))
+                .thenReturn(Optional.of(new LeaseClaimService.Claim(1L, token, 1L, 1)));
+        when(workerClient.executeJob(any(), any()))
+                .thenThrow(new WorkerCommunicationException("timeout", new SocketTimeoutException("read timed out")));
+        assertFalse(dispatcher.dispatchDueRun(1L));
+        verify(claimService, never()).releaseUnsentClaim(anyLong(), any());
+        verifyNoInteractions(jobRunService);
+    }
+
+    @Test
+    void sendFailureClassification() {
+        assertTrue(DueRunDispatcher.isProvenUnsent(
+                new WorkerCommunicationException("x", new ConnectException())));
+        assertTrue(DueRunDispatcher.isProvenUnsent(
+                new WorkerCommunicationException("x", new java.net.UnknownHostException())));
+        assertFalse(DueRunDispatcher.isProvenUnsent(
+                new WorkerCommunicationException("x", new SocketTimeoutException())));
+        assertFalse(DueRunDispatcher.isProvenUnsent(new WorkerCommunicationException("x")));
+    }
+}

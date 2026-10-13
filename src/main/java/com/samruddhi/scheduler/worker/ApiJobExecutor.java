@@ -44,6 +44,19 @@ public class ApiJobExecutor implements JobExecutor {
 
     @Override
     public String execute(Job job) {
+        return execute(job, ExecutionContext.empty());
+    }
+
+    /**
+     * Correction 5: propagates the scheduler-issued idempotency key downstream
+     * as an {@code Idempotency-Key} header so supporting HTTP APIs can dedupe
+     * retries. This is best-effort: only endpoints that honor the header gain
+     * protection. It does NOT fence the external call itself — a lease checked
+     * before this call may still expire mid-call; downstream enforcement (or
+     * reconciler + append-only history) remains the safety net.
+     */
+    @Override
+    public String execute(Job job, ExecutionContext context) {
         if (job.getPayload() == null || job.getPayload().isBlank()) {
             throw new WorkerExecutionException("API job payload must contain url");
         }
@@ -70,12 +83,17 @@ public class ApiJobExecutor implements JobExecutor {
         validateUrl(url);
 
         int timeoutSeconds = job.getTimeoutSeconds() != null ? job.getTimeoutSeconds() : 30;
-        log.info("API executor calling {} {}", method, url);
+        log.info("API executor calling {} {} idempotencyKey={}", method, url,
+                context.idempotencyKey() != null ? context.idempotencyKey() : "-");
         try {
             String finalBody = body;
-            String response = restClient.method(HttpMethod.valueOf(method))
+            var spec = restClient.method(HttpMethod.valueOf(method))
                     .uri(URI.create(url))
-                    .header("Content-Type", "application/json")
+                    .header("Content-Type", "application/json");
+            if (context.idempotencyKey() != null && !context.idempotencyKey().isBlank()) {
+                spec = spec.header("Idempotency-Key", context.idempotencyKey());
+            }
+            String response = spec
                     .body(finalBody != null ? finalBody : "")
                     .retrieve()
                     .body(String.class);

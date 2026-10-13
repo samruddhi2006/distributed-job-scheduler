@@ -57,12 +57,33 @@ public class JobRunService {
         }
     }
 
-    /** Records a terminal attempt row (append-only) and advances the run accordingly. */
+    /**
+     * Records a terminal attempt row (append-only) and advances the run.
+     * Fencing is validated BEFORE any insert (correction 2 / C.2): stale owners
+     * insert nothing, so the append-only log stays trustworthy and
+     * UNIQUE(run, attempt) can never wedge legitimate retries.
+     */
     @Transactional
-    public void recordAttemptResult(JobRun run, Worker worker, UUID leaseToken,
+    public void recordAttemptResult(Long runId, Worker worker, UUID leaseToken, long expectedFencing,
                                     int attemptNumber, boolean success, String output, String error) {
+        JobRun fresh = runRepository.findById(runId)
+                .orElseThrow(() -> new IllegalStateException("Run vanished: " + runId));
+        if (fresh.getLeaseToken() == null || !fresh.getLeaseToken().equals(leaseToken)
+                || fresh.getFencing() == null || fresh.getFencing() != expectedFencing) {
+            log.warn("Stale lease ack rejected for run {} (fencing/token mismatch, nothing recorded)", runId);
+            return;
+        }
+        if (fresh.getStatus() == RunStatus.SUCCEEDED || fresh.getStatus() == RunStatus.FAILED
+                || fresh.getStatus() == RunStatus.CANCELLED) {
+            log.warn("Ack rejected for run {} (already terminal {})", runId, fresh.getStatus());
+            return;
+        }
+        if (attemptRepository.findByRunIdAndAttemptNumber(runId, attemptNumber).isPresent()) {
+            log.warn("Duplicate ack for run {} attempt {} ignored (idempotent)", runId, attemptNumber);
+            return;
+        }
         JobAttempt attempt = JobAttempt.builder()
-                .run(run)
+                .run(fresh)
                 .attemptNumber(attemptNumber)
                 .worker(worker)
                 .leaseToken(leaseToken)
@@ -73,18 +94,12 @@ public class JobRunService {
                 .build();
         attemptRepository.save(attempt);
 
-        JobRun fresh = runRepository.findById(run.getId())
-                .orElseThrow(() -> new IllegalStateException("Run vanished: " + run.getId()));
-        // Fencing check: only the current lease owner may transition the run.
-        if (fresh.getLeaseToken() != null && !fresh.getLeaseToken().equals(leaseToken)) {
-            log.warn("Stale lease ack rejected for run {} (fencing mismatch)", run.getId());
-            return;
-        }
         if (success) {
             fresh.setStatus(RunStatus.SUCCEEDED);
             fresh.setNextAttemptAt(null);
         } else {
-            int attemptsMade = fresh.getAttemptCount() == null ? attemptNumber : Math.max(fresh.getAttemptCount(), attemptNumber);
+            int attemptsMade = Math.max(
+                    fresh.getAttemptCount() == null ? 0 : fresh.getAttemptCount(), attemptNumber);
             fresh.setAttemptCount(attemptsMade);
             if (attemptsMade >= fresh.getMaxAttempts()) {
                 fresh.setStatus(RunStatus.FAILED);

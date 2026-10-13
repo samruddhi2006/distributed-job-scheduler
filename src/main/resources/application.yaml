@@ -62,6 +62,15 @@ scheduler:
   retry-batch-size: 50
   health-monitor-ms: 30000
   reconciler-ms: 30000
+  max-catchup-slots: 500
+  misfire-policy: LATEST_ONLY
+
+# Cutover gates (correction 6):
+# legacy  - only the old job_execution dispatcher executes work (default, current behavior).
+# shadow  - additionally materializes occurrence runs + cursor for comparison; new path never executes.
+# durable - only the run/attempt model dispatches work; legacy orchestrator is not invoked.
+dispatch:
+  mode: ${DISPATCH_MODE:legacy}
 
 retry:
   base-delay-seconds: ${RETRY_BASE_DELAY_S:60}

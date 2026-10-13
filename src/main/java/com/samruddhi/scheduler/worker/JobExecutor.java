@@ -8,4 +8,12 @@ public interface JobExecutor {
      * @return executor output (already truncated to 64KB by implementations)
      */
     String execute(Job job);
+
+    /**
+     * Executes with run context (idempotency key, trace). Defaults to the
+     * context-free path so existing executors keep working.
+     */
+    default String execute(Job job, ExecutionContext context) {
+        return execute(job);
+    }
 }

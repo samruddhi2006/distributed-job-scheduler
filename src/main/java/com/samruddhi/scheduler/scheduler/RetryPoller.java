@@ -32,15 +32,21 @@ public class RetryPoller {
     private final JobRunService jobRunService;
     private final WorkerSelectionService workerSelectionService;
     private final JobDispatchService jobDispatchService;
+    private final DueRunDispatcher dueRunDispatcher;
+    private final String dispatchMode;
     private final int batchSize;
 
     public RetryPoller(JobRunService jobRunService,
                        WorkerSelectionService workerSelectionService,
                        JobDispatchService jobDispatchService,
+                       DueRunDispatcher dueRunDispatcher,
+                       @Value("${dispatch.mode:legacy}") String dispatchMode,
                        @Value("${scheduler.retry-batch-size:50}") int batchSize) {
         this.jobRunService = jobRunService;
         this.workerSelectionService = workerSelectionService;
         this.jobDispatchService = jobDispatchService;
+        this.dueRunDispatcher = dueRunDispatcher;
+        this.dispatchMode = dispatchMode == null ? "legacy" : dispatchMode.toLowerCase();
         this.batchSize = batchSize;
     }
 
@@ -56,6 +62,19 @@ public class RetryPoller {
             }
             log.info("Retry poll: {} run(s) due", due.size());
             for (JobRun run : due) {
+                if ("durable".equals(dispatchMode)) {
+                    // Durable gate: claim → dispatch with claim context → fenced ack.
+                    try {
+                        dueRunDispatcher.dispatchDueRun(run.getId());
+                    } catch (Exception e) {
+                        log.error("Retry poll: durable dispatch failed for run {}", run.getId(), e);
+                    }
+                    continue;
+                }
+                if ("shadow".equals(dispatchMode)) {
+                    log.info("Shadow compare: retry-due run {}/{} would dispatch via durable path",
+                            run.getId(), run.getOccurrenceKey());
+                }
                 try {
                     WorkerResponse worker = workerSelectionService.selectWorker();
                     jobDispatchService.dispatch(run.getJob(), worker);

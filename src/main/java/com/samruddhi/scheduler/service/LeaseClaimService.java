@@ -3,6 +3,7 @@ package com.samruddhi.scheduler.service;
 import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.entity.Worker;
+import com.samruddhi.scheduler.repository.JobAttemptRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,26 +15,40 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Durable claim/lease protocol (Phase 4, correctness core).
- * ShedLock only keeps maintenance tasks efficient; THESE methods own correctness:
- * atomic claim before dispatch, fencing token on every transition, expiry recovery.
+ * Durable claim/lease protocol (correctness core; ShedLock is maintenance only).
+ *
+ * <p>Claim sequence (correction 1): caller selects a healthy worker FIRST, then
+ * claims with that worker assigned — token, fencing+1 and reserved attempt slot
+ * commit atomically under a row lock. Exactly one scheduler wins; losers see
+ * non-QUEUED state after the winner commits and return empty.
+ *
+ * <p>Attempt accounting (correction 2): the claim reserves attempt slot
+ * {@code attemptCount+1}. A dispatch proven UNSENT (connection refused, DNS,
+ * no route — never left the scheduler) releases the slot via
+ * {@link #releaseUnsentClaim} without consuming it. An AMBIGUOUS outcome
+ * (timeout after connect, 5xx, no response) assumes the work MAY have started:
+ * the claim is left RUNNING for the reconciler, which records a TIMED_OUT
+ * attempt for the reserved slot. The counter is never blindly decremented on
+ * ambiguous paths, so duplicate side effects cannot slip through silently.
  */
 @Service
 public class LeaseClaimService {
 
     private static final Logger log = LoggerFactory.getLogger(LeaseClaimService.class);
-    private static final long LEASE_SECONDS = 60;
+    static final long LEASE_SECONDS = 60;
 
     private final JobRunRepository runRepository;
+    private final JobAttemptRepository attemptRepository;
 
-    public LeaseClaimService(JobRunRepository runRepository) {
+    public LeaseClaimService(JobRunRepository runRepository, JobAttemptRepository attemptRepository) {
         this.runRepository = runRepository;
+        this.attemptRepository = attemptRepository;
     }
 
-    /** Atomically claims a QUEUED+due run for a worker. Returns empty if lost the race. */
+    /** Atomically claims a QUEUED+due run for an already-selected worker. */
     @Transactional
     public Optional<Claim> claimDueRun(Long runId, Worker worker) {
-        Optional<JobRun> opt = runRepository.findById(runId);
+        Optional<JobRun> opt = runRepository.findByIdForUpdate(runId);
         if (opt.isEmpty()) return Optional.empty();
         JobRun run = opt.get();
         if (run.getStatus() != RunStatus.QUEUED) return Optional.empty();
@@ -51,6 +66,36 @@ public class LeaseClaimService {
         log.info("Claimed run {} for worker {} (fencing={}, attempt={})",
                 runId, worker.getWorkerName(), run.getFencing(), run.getAttemptCount());
         return Optional.of(new Claim(runId, token, run.getFencing(), run.getAttemptCount()));
+    }
+
+    /**
+     * Releases a claim whose request provably never reached the worker.
+     * Restores QUEUED + attempt slot; keeps fencing monotonic. Returns false
+     * when the slot was already consumed (attempt row exists) or the token
+     * does not match — caller must then treat the outcome as ambiguous.
+     */
+    @Transactional
+    public boolean releaseUnsentClaim(Long runId, UUID token) {
+        Optional<JobRun> opt = runRepository.findByIdForUpdate(runId);
+        if (opt.isEmpty()) return false;
+        JobRun run = opt.get();
+        if (run.getStatus() != RunStatus.RUNNING || !token.equals(run.getLeaseToken())) {
+            log.warn("Unsent-release rejected for run {} (not owner)", runId);
+            return false;
+        }
+        int reserved = run.getAttemptCount() == null ? 0 : run.getAttemptCount();
+        if (attemptRepository.findByRunIdAndAttemptNumber(runId, reserved).isPresent()) {
+            log.warn("Unsent-release rejected for run {} (attempt {} already recorded)", runId, reserved);
+            return false;
+        }
+        run.setStatus(RunStatus.QUEUED);
+        run.setNextAttemptAt(LocalDateTime.now());
+        run.setOwnerWorker(null);
+        run.setLeaseToken(null);
+        run.setAttemptCount(Math.max(0, reserved - 1));
+        runRepository.save(run);
+        log.info("Released unsent claim for run {} (slot {} restored)", runId, reserved);
+        return true;
     }
 
     /** Worker heartbeat for long runs; only the current token may renew. */

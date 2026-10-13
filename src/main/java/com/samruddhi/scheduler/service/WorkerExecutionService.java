@@ -3,14 +3,21 @@ package com.samruddhi.scheduler.service;
 import com.samruddhi.scheduler.dto.WorkerJobExecutionRequest;
 import com.samruddhi.scheduler.dto.WorkerJobExecutionResponse;
 import com.samruddhi.scheduler.entity.Job;
+import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.entity.JobStatus;
+import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.exception.ResourceNotFoundException;
+import com.samruddhi.scheduler.repository.JobAttemptRepository;
 import com.samruddhi.scheduler.repository.JobRepository;
+import com.samruddhi.scheduler.repository.JobRunRepository;
+import com.samruddhi.scheduler.worker.ExecutionContext;
 import com.samruddhi.scheduler.worker.JobExecutor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Profile("worker")
@@ -23,15 +30,36 @@ public class WorkerExecutionService {
 
     private final JobExecutorFactory jobExecutorFactory;
 
+    private final JobRunRepository jobRunRepository;
+
+    private final JobAttemptRepository jobAttemptRepository;
+
     public WorkerExecutionService(
             JobRepository jobRepository,
-            JobExecutorFactory jobExecutorFactory
+            JobExecutorFactory jobExecutorFactory,
+            JobRunRepository jobRunRepository,
+            JobAttemptRepository jobAttemptRepository
     ) {
         this.jobRepository = jobRepository;
         this.jobExecutorFactory = jobExecutorFactory;
+        this.jobRunRepository = jobRunRepository;
+        this.jobAttemptRepository = jobAttemptRepository;
     }
 
+    @Transactional
     public WorkerJobExecutionResponse execute(
+            WorkerJobExecutionRequest request
+    ) {
+
+        if (request.getTraceId() != null) MDC.put("traceId", request.getTraceId());
+        try {
+            return doExecute(request);
+        } finally {
+            MDC.remove("traceId");
+        }
+    }
+
+    private WorkerJobExecutionResponse doExecute(
             WorkerJobExecutionRequest request
     ) {
 
@@ -67,6 +95,16 @@ public class WorkerExecutionService {
                         .build();
             }
 
+            // Durable-path lease pre-check (correction 5). This validates ownership
+            // at dispatch-receipt time only: it CANNOT guarantee the lease survives
+            // the external call itself. True protection for API side effects comes
+            // from the propagated idempotency key; for anything else, the
+            // reconciler + append-only attempt history is the safety net.
+            if (request.getRunId() != null) {
+                WorkerJobExecutionResponse rejection = checkRunLease(request, job);
+                if (rejection != null) return rejection;
+            }
+
             JobExecutor executor =
                     jobExecutorFactory.getExecutor(
                             job.getType()
@@ -78,7 +116,10 @@ public class WorkerExecutionService {
                     job.getName()
             );
 
-            String output = executor.execute(job);
+            ExecutionContext context = new ExecutionContext(
+                    request.getRunId(), request.getAttemptNumber(),
+                    request.getIdempotencyKey(), request.getTraceId());
+            String output = executor.execute(job, context);
 
             log.info(
                     "Job {} executed successfully",
@@ -112,5 +153,43 @@ public class WorkerExecutionService {
                     .executionId(request.getExecutionId())
                     .build();
         }
+    }
+
+    /**
+     * Returns a rejection response when the run lease is invalid, stale, already
+     * consumed for this attempt, or bound to a different payload version.
+     * Null means the worker may proceed.
+     */
+    private WorkerJobExecutionResponse checkRunLease(WorkerJobExecutionRequest request, Job job) {
+        JobRun run = jobRunRepository.findById(request.getRunId()).orElse(null);
+        if (run == null) {
+            return stale(request, "unknown run " + request.getRunId());
+        }
+        if (run.getStatus() != RunStatus.RUNNING
+                || !java.util.Objects.equals(request.getLeaseToken(), run.getLeaseToken())
+                || !java.util.Objects.equals(request.getFencing(), run.getFencing())) {
+            return stale(request, "stale lease for run " + request.getRunId()
+                    + " (superseded or expired before execution started)");
+        }
+        if (jobAttemptRepository.findByRunIdAndAttemptNumber(
+                request.getRunId(), request.getAttemptNumber()).isPresent()) {
+            return stale(request, "duplicate delivery for run " + request.getRunId()
+                    + " attempt " + request.getAttemptNumber());
+        }
+        if (request.getPayloadVersion() != null
+                && !request.getPayloadVersion().equals(job.getPayloadVersion())) {
+            return stale(request, "payload version mismatch for run " + request.getRunId()
+                    + " (job config changed mid-flight)");
+        }
+        return null;
+    }
+
+    private WorkerJobExecutionResponse stale(WorkerJobExecutionRequest request, String reason) {
+        log.warn("Rejecting execution: {}", reason);
+        return WorkerJobExecutionResponse.builder()
+                .success(false)
+                .message(reason)
+                .executionId(request.getExecutionId())
+                .build();
     }
 }

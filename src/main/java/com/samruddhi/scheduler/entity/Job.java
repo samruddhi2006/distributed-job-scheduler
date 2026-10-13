@@ -73,6 +73,19 @@ public class Job {
 
     private LocalDateTime lastExecutedAt;
 
+    /** UTC instant of the last scheduled slot materialized as a JobRun. */
+    @Column(name = "last_slot_at")
+    private LocalDateTime lastSlotAt;
+
+    /** UTC instant of the next known fire time (informational; UNIQUE run key is authoritative). */
+    @Column(name = "next_run_at")
+    private LocalDateTime nextRunAt;
+
+    /** Bumped on cron/timezone edits so obsolete queued runs can be detected. */
+    @Column(name = "schedule_generation")
+    @Builder.Default
+    private Long scheduleGeneration = 0L;
+
     @PrePersist
     public void onCreate(){
         createdAt = LocalDateTime.now();
