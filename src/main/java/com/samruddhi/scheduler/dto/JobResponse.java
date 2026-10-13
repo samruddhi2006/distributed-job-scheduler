@@ -20,6 +20,11 @@ public class JobResponse {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime lastExecutedAt;
+    private String payload;
+    private Integer payloadVersion;
+    private String timezone;
+    private Boolean allowOverlap;
+    private Integer timeoutSeconds;
     private Integer maxRetries;
     private Integer retryDelaySeconds;
 }

@@ -104,6 +104,10 @@ public class JobService {
                                 ? request.getRetryDelaySeconds()
                                 : 60
                 )
+                .payload(request.getPayload())
+                .timezone(request.getTimezone() != null ? request.getTimezone() : "UTC")
+                .allowOverlap(request.getAllowOverlap() != null ? request.getAllowOverlap() : false)
+                .timeoutSeconds(request.getTimeoutSeconds() != null ? request.getTimeoutSeconds() : 30)
                 .build();
 
         Job savedJob = jobRepository.save(job);
@@ -134,6 +138,19 @@ public class JobService {
         if (request.getRetryDelaySeconds() != null) {
             job.setRetryDelaySeconds(request.getRetryDelaySeconds());
         }
+        if (request.getPayload() != null) {
+            job.setPayload(request.getPayload());
+            job.setPayloadVersion(job.getPayloadVersion() == null ? 1 : job.getPayloadVersion() + 1);
+        }
+        if (request.getTimezone() != null) {
+            job.setTimezone(request.getTimezone());
+        }
+        if (request.getAllowOverlap() != null) {
+            job.setAllowOverlap(request.getAllowOverlap());
+        }
+        if (request.getTimeoutSeconds() != null) {
+            job.setTimeoutSeconds(request.getTimeoutSeconds());
+        }
         job.setStatus(request.getStatus());
 
         Job updatedJob = jobRepository.save(job);
@@ -161,6 +178,11 @@ public class JobService {
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
                 .lastExecutedAt(job.getLastExecutedAt())
+                .payload(job.getPayload())
+                .payloadVersion(job.getPayloadVersion())
+                .timezone(job.getTimezone())
+                .allowOverlap(job.getAllowOverlap())
+                .timeoutSeconds(job.getTimeoutSeconds())
                 .build();
     }
 }
