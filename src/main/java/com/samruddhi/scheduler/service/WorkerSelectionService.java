@@ -43,10 +43,9 @@ public class WorkerSelectionService {
         }
 
         int index =
-                Math.abs(
-                        counter.getAndIncrement()
-                )
-                        % workers.size();
+                Math.floorMod(
+                        counter.getAndIncrement(),
+                        workers.size());
 
         WorkerResponse selectedWorker =
                 workers.get(index);

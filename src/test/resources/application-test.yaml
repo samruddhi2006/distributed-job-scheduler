@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:tc:postgresql:16:///job_scheduler_test}
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+
+server:
+  port: 0
+
+worker:
+  scripts:
+    enabled: false
+
+logging:
+  level:
+    ROOT: WARN
+    com.samruddhi.scheduler: DEBUG

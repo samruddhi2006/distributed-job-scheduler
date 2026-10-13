@@ -7,7 +7,9 @@ import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.exception.ResourceNotFoundException;
 import com.samruddhi.scheduler.repository.JobRepository;
+import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -18,10 +20,6 @@ public class JobService {
     public JobService(JobRepository jobRepository){
         this.jobRepository = jobRepository;
     }
-
-//    public Job createJob(Job job){
-//        return jobRepository.save(job);
-//    }
 
     public List<JobResponse> getAllJobs() {
 
@@ -42,6 +40,7 @@ public class JobService {
         return mapToResponse(job);
     }
 
+    @Transactional
     public void deleteJob(Long id){
 
         Job job = jobRepository.findById(id)
@@ -54,6 +53,7 @@ public class JobService {
         jobRepository.delete(job);
     }
 
+    @Transactional
     public JobResponse pauseJob(Long id){
 
         Job job = jobRepository.findById(id)
@@ -68,6 +68,7 @@ public class JobService {
         return mapToResponse(jobRepository.save(job));
     }
 
+    @Transactional
     public JobResponse resumeJob(Long id){
 
         Job job = jobRepository.findById(id)
@@ -82,7 +83,10 @@ public class JobService {
         return mapToResponse(jobRepository.save(job));
     }
 
+    @Transactional
     public JobResponse createJob(CreateJobRequest request) {
+
+        validateCron(request.getScheduleExpression());
 
         Job job = Job.builder()
                 .name(request.getName())
@@ -107,7 +111,10 @@ public class JobService {
         return mapToResponse(savedJob);
     }
 
+    @Transactional
     public JobResponse updateJob(Long id, UpdateJobRequest request) {
+
+        validateCron(request.getScheduleExpression());
 
         Job job = jobRepository.findById(id)
                 .orElseThrow(() ->
@@ -120,18 +127,24 @@ public class JobService {
         job.setDescription(request.getDescription());
         job.setType(request.getType());
         job.setScheduleExpression(request.getScheduleExpression());
-        job.setMaxRetries(
-                request.getMaxRetries()
-        );
+        if (request.getMaxRetries() != null) {
+            job.setMaxRetries(request.getMaxRetries());
+        }
 
-        job.setRetryDelaySeconds(
-                request.getRetryDelaySeconds()
-        );
+        if (request.getRetryDelaySeconds() != null) {
+            job.setRetryDelaySeconds(request.getRetryDelaySeconds());
+        }
         job.setStatus(request.getStatus());
 
         Job updatedJob = jobRepository.save(job);
 
         return mapToResponse(updatedJob);
+    }
+
+    private void validateCron(String expression) {
+        if (expression != null && !CronExpression.isValidExpression(expression)) {
+            throw new IllegalArgumentException("Invalid cron scheduleExpression: " + expression);
+        }
     }
 
     private JobResponse mapToResponse(Job job) {
@@ -147,6 +160,7 @@ public class JobService {
                 .retryDelaySeconds(job.getRetryDelaySeconds())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
+                .lastExecutedAt(job.getLastExecutedAt())
                 .build();
     }
 }

@@ -2,6 +2,10 @@ server:
   port: 8081
 
 worker:
-  name: worker-1
-  host: localhost
-  port: 8081
+  name: ${WORKER_NAME:worker-1}
+  host: ${WORKER_HOST:localhost}
+  port: ${WORKER_PORT:8081}
+
+spring:
+  flyway:
+    enabled: true

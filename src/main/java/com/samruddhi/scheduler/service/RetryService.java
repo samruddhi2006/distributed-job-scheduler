@@ -24,9 +24,10 @@ public class RetryService {
                         ? 0
                         : execution.getRetryCount();
 
+        int maxRetries = job.getMaxRetries() == null ? 0 : Math.max(0, job.getMaxRetries());
 
         boolean allowed =
-                currentRetry < job.getMaxRetries();
+                currentRetry < maxRetries;
 
 
         log.debug(

@@ -3,28 +3,75 @@ spring:
     name: distributed-job-scheduler
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/job_scheduler
-    username: postgres
-    password: admin
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/job_scheduler}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:admin}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+    validate-on-migrate: true
 
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: validate
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+  security:
+    user:
+      name: ${APP_ADMIN_USER:admin}
+      password: ${APP_ADMIN_PASS:admin123}
 
 server:
   port: 8080
 
 worker:
-  name: worker-1
-  host: localhost
-  port: 8081
+  name: ${WORKER_NAME:worker-1}
+  host: ${WORKER_HOST:localhost}
+  port: ${WORKER_PORT:8081}
+  auth-token: ${WORKER_TOKEN:change-me-worker-token}
+  heartbeat:
+    interval-ms: ${WORKER_HEARTBEAT_MS:30000}
+    timeout-seconds: ${WORKER_HEARTBEAT_TIMEOUT_S:90}
+  executor:
+    core-size: ${WORKER_EXEC_CORE:4}
+    max-size: ${WORKER_EXEC_MAX:8}
+    queue-capacity: ${WORKER_EXEC_QUEUE:100}
+  http:
+    allowlist: ${WORKER_HTTP_ALLOWLIST:}
+  scripts:
+    enabled: ${WORKER_SCRIPTS_ENABLED:false}
+    base-dir: ${WORKER_SCRIPTS_BASE_DIR:/tmp/job-scripts}
 
+scheduler:
+  poll-ms: ${SCHEDULER_POLL_MS:15000}
+  retry-poller-ms: ${SCHEDULER_RETRY_POLLER_MS:15000}
+
+retry:
+  base-delay-seconds: ${RETRY_BASE_DELAY_S:60}
+  max-delay-seconds: ${RETRY_MAX_DELAY_S:3600}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
 
 logging:
   level:

@@ -1,6 +1,10 @@
 server:
   port: 8080
 
+spring:
+  flyway:
+    enabled: true
+
 logging:
   level:
     com.samruddhi.scheduler.scheduler.JobScheduler: DEBUG

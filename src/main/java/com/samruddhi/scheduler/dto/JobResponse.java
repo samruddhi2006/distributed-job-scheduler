@@ -19,6 +19,7 @@ public class JobResponse {
     private JobStatus status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private LocalDateTime lastExecutedAt;
     private Integer maxRetries;
     private Integer retryDelaySeconds;
 }

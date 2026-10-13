@@ -7,6 +7,7 @@ import com.samruddhi.scheduler.entity.WorkerStatus;
 import com.samruddhi.scheduler.exception.ResourceNotFoundException;
 import com.samruddhi.scheduler.repository.WorkerRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,6 +37,7 @@ public class WorkerService {
      * If worker is new:
      * - create worker record
      */
+    @Transactional
     public WorkerResponse registerWorker(
             CreateWorkerRequest request
     ) {
@@ -96,6 +98,7 @@ public class WorkerService {
      *
      * Called periodically by worker nodes.
      */
+    @Transactional
     public WorkerResponse updateHeartbeat(
             Long workerId
     ) {
@@ -146,12 +149,8 @@ public class WorkerService {
      */
     public List<WorkerResponse> getActiveWorkers() {
 
-        return workerRepository.findAll()
+        return workerRepository.findByStatus(WorkerStatus.ACTIVE)
                 .stream()
-                .filter(worker ->
-                        worker.getStatus()
-                                == WorkerStatus.ACTIVE
-                )
                 .map(this::mapToResponse)
                 .toList();
 
@@ -163,13 +162,7 @@ public class WorkerService {
      */
     public List<Worker> getActiveWorkerEntities() {
 
-        return workerRepository.findAll()
-                .stream()
-                .filter(worker ->
-                        worker.getStatus()
-                                == WorkerStatus.ACTIVE
-                )
-                .toList();
+        return workerRepository.findByStatus(WorkerStatus.ACTIVE);
 
     }
 
