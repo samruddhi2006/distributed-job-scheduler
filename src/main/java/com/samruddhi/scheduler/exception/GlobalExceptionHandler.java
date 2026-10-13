@@ -59,6 +59,13 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, "Database constraint violation", List.of(), request);
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ErrorResponse> handleStateConflict(
+            IllegalStateException exception, HttpServletRequest request) {
+        // State-machine violations (ineligible retry/cancel, no workers): 409, not 500.
+        return build(HttpStatus.CONFLICT, exception.getMessage(), List.of(), request);
+    }
+
     @ExceptionHandler(WorkerCommunicationException.class)
     public ResponseEntity<ErrorResponse> handleWorkerComm(
             WorkerCommunicationException exception, HttpServletRequest request) {

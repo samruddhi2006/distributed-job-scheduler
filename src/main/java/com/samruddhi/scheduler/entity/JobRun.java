@@ -64,6 +64,23 @@ public class JobRun {
     @Column(name = "lease_expires_at")
     private LocalDateTime leaseExpiresAt;
 
+    /** Client-supplied idempotency key for manual triggers (nullable). */
+    @Column(name = "idempotency_key")
+    private String idempotencyKey;
+
+    /**
+     * Cooperative cancellation for RUNNING runs. Set by cancel API; the worker
+     * pre-check and reconciler honor it. Never claims to stop an external side
+     * effect — see cancel semantics in RunController.
+     */
+    @Column(name = "cancel_requested")
+    @Builder.Default
+    private Boolean cancelRequested = false;
+
+    /** Per-run payload override for manual triggers (null = use job payload). */
+    @Column(name = "run_payload", columnDefinition = "TEXT")
+    private String runPayload;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

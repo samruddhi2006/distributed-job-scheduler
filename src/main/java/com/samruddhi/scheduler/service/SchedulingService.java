@@ -4,6 +4,7 @@ import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.entity.RunStatus;
+import com.samruddhi.scheduler.metrics.SchedulerMetrics;
 import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import com.samruddhi.scheduler.scheduler.OccurrenceKeyGenerator;
@@ -45,13 +46,16 @@ public class SchedulingService {
     private final JobRunRepository runRepository;
     private final JobRunService jobRunService;
     private final OccurrenceKeyGenerator keys;
+    private final SchedulerMetrics metrics;
 
     public SchedulingService(JobRepository jobRepository, JobRunRepository runRepository,
-                             JobRunService jobRunService, OccurrenceKeyGenerator keys) {
+                             JobRunService jobRunService, OccurrenceKeyGenerator keys,
+                             SchedulerMetrics metrics) {
         this.jobRepository = jobRepository;
         this.runRepository = runRepository;
         this.jobRunService = jobRunService;
         this.keys = keys;
+        this.metrics = metrics;
     }
 
     /**
@@ -93,7 +97,10 @@ public class SchedulingService {
             latest = following;
             skipped++;
         }
-        if (skipped > 0) log.info("Job {} misfire: collapsed {} missed slots to {}", job.getName(), skipped, latest.occurrenceKey());
+        if (skipped > 0) {
+            log.info("Job {} misfire: collapsed {} missed slots to {}", job.getName(), skipped, latest.occurrenceKey());
+            metrics.misfireSlotsSkipped(skipped);
+        }
 
         // Overlap policy: while a run is still active, defer (cursor stays so the
         // occurrence is reconsidered next tick rather than dropped silently — but
@@ -108,7 +115,10 @@ public class SchedulingService {
         int maxAttempts = (job.getMaxRetries() == null ? 0 : Math.max(0, job.getMaxRetries())) + 1;
         JobRun run;
         try {
+            boolean preexisting = runRepository.findByJobIdAndOccurrenceKey(
+                    job.getId(), latest.occurrenceKey()).isPresent();
             run = jobRunService.getOrCreateRun(job, latest.occurrenceKey(), maxAttempts);
+            if (!preexisting) metrics.runCreated();
         } catch (OptimisticLockException | PessimisticLockException | PessimisticLockingFailureException e) {
             log.debug("Run creation raced for job {}, skipping", jobId);
             return Optional.empty();

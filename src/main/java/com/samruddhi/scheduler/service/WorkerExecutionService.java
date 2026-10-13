@@ -119,7 +119,14 @@ public class WorkerExecutionService {
             ExecutionContext context = new ExecutionContext(
                     request.getRunId(), request.getAttemptNumber(),
                     request.getIdempotencyKey(), request.getTraceId());
-            String output = executor.execute(job, context);
+            // Per-run payload override (manual triggers): applied to a transient,
+            // never-persisted copy so the job's configured payload is untouched.
+            // The payload-version check is skipped for explicit overrides.
+            Job effectiveJob = job;
+            if (request.getRunPayload() != null) {
+                effectiveJob = copyWithPayload(job, request.getRunPayload());
+            }
+            String output = executor.execute(effectiveJob, context);
 
             log.info(
                     "Job {} executed successfully",
@@ -171,12 +178,15 @@ public class WorkerExecutionService {
             return stale(request, "stale lease for run " + request.getRunId()
                     + " (superseded or expired before execution started)");
         }
+        if (Boolean.TRUE.equals(run.getCancelRequested()) || run.getStatus() == RunStatus.CANCELLED) {
+            return stale(request, "run " + request.getRunId() + " was cancelled");
+        }
         if (jobAttemptRepository.findByRunIdAndAttemptNumber(
                 request.getRunId(), request.getAttemptNumber()).isPresent()) {
             return stale(request, "duplicate delivery for run " + request.getRunId()
                     + " attempt " + request.getAttemptNumber());
         }
-        if (request.getPayloadVersion() != null
+        if (request.getPayloadVersion() != null && request.getRunPayload() == null
                 && !request.getPayloadVersion().equals(job.getPayloadVersion())) {
             return stale(request, "payload version mismatch for run " + request.getRunId()
                     + " (job config changed mid-flight)");
@@ -190,6 +200,26 @@ public class WorkerExecutionService {
                 .success(false)
                 .message(reason)
                 .executionId(request.getExecutionId())
+                .build();
+    }
+
+    /** Transient override copy: never attached to the persistence context. */
+    private Job copyWithPayload(Job job, String payload) {
+        return Job.builder()
+                .id(job.getId())
+                .name(job.getName())
+                .description(job.getDescription())
+                .type(job.getType())
+                .scheduleExpression(job.getScheduleExpression())
+                .maxRetries(job.getMaxRetries())
+                .retryDelaySeconds(job.getRetryDelaySeconds())
+                .status(job.getStatus())
+                .timezone(job.getTimezone())
+                .allowOverlap(job.getAllowOverlap())
+                .payload(payload)
+                .payloadVersion(job.getPayloadVersion())
+                .timeoutSeconds(job.getTimeoutSeconds())
+                .priority(job.getPriority())
                 .build();
     }
 }

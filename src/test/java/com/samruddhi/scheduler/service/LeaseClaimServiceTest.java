@@ -27,6 +27,9 @@ class LeaseClaimServiceTest {
     @Mock
     JobAttemptRepository attemptRepository;
 
+    @Mock
+    com.samruddhi.scheduler.metrics.SchedulerMetrics metrics;
+
     @InjectMocks
     LeaseClaimService claimService;
 

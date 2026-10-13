@@ -39,6 +39,7 @@ class DueRunDispatcherTest {
     @Mock WorkerSelectionService selectionService;
     @Mock WorkerService workerService;
     @Mock WorkerClient workerClient;
+    @Mock com.samruddhi.scheduler.metrics.SchedulerMetrics metrics;
 
     @InjectMocks DueRunDispatcher dispatcher;
 

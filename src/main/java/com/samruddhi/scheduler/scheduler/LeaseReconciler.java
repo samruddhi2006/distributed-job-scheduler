@@ -4,6 +4,7 @@ import com.samruddhi.scheduler.entity.AttemptStatus;
 import com.samruddhi.scheduler.entity.JobAttempt;
 import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.entity.RunStatus;
+import com.samruddhi.scheduler.metrics.SchedulerMetrics;
 import com.samruddhi.scheduler.repository.JobAttemptRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -31,10 +32,13 @@ public class LeaseReconciler {
 
     private final JobRunRepository runRepository;
     private final JobAttemptRepository attemptRepository;
+    private final SchedulerMetrics metrics;
 
-    public LeaseReconciler(JobRunRepository runRepository, JobAttemptRepository attemptRepository) {
+    public LeaseReconciler(JobRunRepository runRepository, JobAttemptRepository attemptRepository,
+                           SchedulerMetrics metrics) {
         this.runRepository = runRepository;
         this.attemptRepository = attemptRepository;
+        this.metrics = metrics;
     }
 
     @Scheduled(fixedDelayString = "${scheduler.reconciler-ms:30000}")
@@ -44,6 +48,16 @@ public class LeaseReconciler {
         try {
             List<JobRun> expired = runRepository.findByStatusAndLeaseExpiresAtBefore(RunStatus.RUNNING, LocalDateTime.now());
             for (JobRun run : expired) {
+                // Cancel-requested runs converge to CANCELLED, never requeued.
+                if (Boolean.TRUE.equals(run.getCancelRequested())) {
+                    run.setStatus(RunStatus.CANCELLED);
+                    run.setNextAttemptAt(null);
+                    run.setLeaseToken(null);
+                    run.setOwnerWorker(null);
+                    runRepository.save(run);
+                    log.info("Reconciler converged cancel-requested run {} to CANCELLED", run.getId());
+                    continue;
+                }
                 // Correction 2: the expired claim holds a RESERVED attempt slot
                 // (attempt_count was incremented at claim time). If no attempt row
                 // exists for it — e.g. ambiguous timeout where the worker may have
@@ -65,6 +79,7 @@ public class LeaseReconciler {
                             .endedAt(LocalDateTime.now())
                             .build();
                     attemptRepository.save(orphan);
+                    metrics.attemptTimedOut();
                     attempts = attemptRepository.findByRunIdOrderByAttemptNumberAsc(run.getId());
                 } else {
                     // Mark latest non-terminal attempt TIMED_OUT (history preserved).
@@ -73,9 +88,10 @@ public class LeaseReconciler {
                         if (a.getStatus() == AttemptStatus.CLAIMED || a.getStatus() == AttemptStatus.RUNNING) {
                             a.setStatus(AttemptStatus.TIMED_OUT);
                             a.setEndedAt(LocalDateTime.now());
-                            a.setError("Lease expired; presumed orphaned (side effects may still have run)");
-                            attemptRepository.save(a);
-                            break;
+                        a.setError("Lease expired; presumed orphaned (side effects may still have run)");
+                        attemptRepository.save(a);
+                        metrics.attemptTimedOut();
+                        break;
                         }
                     }
                 }
@@ -84,6 +100,7 @@ public class LeaseReconciler {
                 run.setLeaseToken(null);
                 run.setOwnerWorker(null);
                 runRepository.save(run);
+                metrics.reconcilerRequeued();
                 log.warn("Requeued expired run {} (attempts={})", run.getId(), run.getAttemptCount());
             }
             if (!expired.isEmpty()) log.info("Reconciler requeued {} expired run(s)", expired.size());

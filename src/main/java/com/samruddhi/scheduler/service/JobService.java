@@ -16,9 +16,11 @@ import java.util.List;
 @Service
 public class JobService {
     private final JobRepository jobRepository;
+    private final AuditService audit;
 
-    public JobService(JobRepository jobRepository){
+    public JobService(JobRepository jobRepository, AuditService audit){
         this.jobRepository = jobRepository;
+        this.audit = audit;
     }
 
     public List<JobResponse> getAllJobs() {
@@ -51,6 +53,7 @@ public class JobService {
                 );
 
         jobRepository.delete(job);
+        audit.audit("job.delete", "jobId=" + id + " name=" + job.getName());
     }
 
     @Transactional
@@ -65,6 +68,7 @@ public class JobService {
 
         job.setStatus(JobStatus.PAUSED);
 
+        audit.audit("job.pause", "jobId=" + id);
         return mapToResponse(jobRepository.save(job));
     }
 
@@ -80,6 +84,7 @@ public class JobService {
 
         job.setStatus(JobStatus.ACTIVE);
 
+        audit.audit("job.resume", "jobId=" + id);
         return mapToResponse(jobRepository.save(job));
     }
 
@@ -112,6 +117,8 @@ public class JobService {
 
         Job savedJob = jobRepository.save(job);
 
+        audit.audit("job.create", "jobId=" + savedJob.getId() + " name=" + request.getName()
+                + " type=" + request.getType());
         return mapToResponse(savedJob);
     }
 
@@ -155,6 +162,7 @@ public class JobService {
 
         Job updatedJob = jobRepository.save(job);
 
+        audit.audit("job.update", "jobId=" + id + " payloadVersion=" + updatedJob.getPayloadVersion());
         return mapToResponse(updatedJob);
     }
 

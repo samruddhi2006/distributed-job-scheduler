@@ -33,6 +33,7 @@ class SchedulingServiceTest {
     @Mock JobRepository jobRepository;
     @Mock JobRunRepository runRepository;
     @Mock JobRunService jobRunService;
+    @Mock com.samruddhi.scheduler.metrics.SchedulerMetrics metrics;
     @Spy OccurrenceKeyGenerator keys = new OccurrenceKeyGenerator();
 
     @InjectMocks SchedulingService schedulingService;

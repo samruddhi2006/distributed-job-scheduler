@@ -8,6 +8,7 @@ import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.entity.Worker;
 import com.samruddhi.scheduler.exception.WorkerCommunicationException;
+import com.samruddhi.scheduler.metrics.SchedulerMetrics;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import com.samruddhi.scheduler.service.JobRunService;
 import com.samruddhi.scheduler.service.LeaseClaimService;
@@ -54,16 +55,19 @@ public class DueRunDispatcher {
     private final WorkerSelectionService selectionService;
     private final WorkerService workerService;
     private final WorkerClient workerClient;
+    private final SchedulerMetrics metrics;
 
     public DueRunDispatcher(JobRunRepository runRepository, JobRunService jobRunService,
                             LeaseClaimService claimService, WorkerSelectionService selectionService,
-                            WorkerService workerService, WorkerClient workerClient) {
+                            WorkerService workerService, WorkerClient workerClient,
+                            SchedulerMetrics metrics) {
         this.runRepository = runRepository;
         this.jobRunService = jobRunService;
         this.claimService = claimService;
         this.selectionService = selectionService;
         this.workerService = workerService;
         this.workerClient = workerClient;
+        this.metrics = metrics;
     }
 
     /** Dispatches one run; returns true when a terminal ack was recorded. */
@@ -101,6 +105,7 @@ public class DueRunDispatcher {
                 .leaseToken(c.leaseToken())
                 .fencing(c.fencing())
                 .payloadVersion(job.getPayloadVersion())
+                .runPayload(opt.get().getRunPayload())
                 .idempotencyKey(idempotencyKey)
                 .traceId(idempotencyKey)
                 .build();
@@ -111,13 +116,16 @@ public class DueRunDispatcher {
         } catch (WorkerCommunicationException e) {
             if (isProvenUnsent(e)) {
                 log.warn("Run {} provably unsent ({}), releasing slot", runId, rootCause(e));
+                metrics.sendFailureUnsent();
                 claimService.releaseUnsentClaim(runId, c.leaseToken());
             } else {
                 log.warn("Run {} dispatch ambiguous ({}), leaving RUNNING for reconciler", runId, rootCause(e));
+                metrics.sendFailureAmbiguous();
             }
             return false;
         } catch (Exception e) {
             log.warn("Run {} dispatch ambiguous ({}), leaving RUNNING for reconciler", runId, e.toString());
+            metrics.sendFailureAmbiguous();
             return false;
         }
 

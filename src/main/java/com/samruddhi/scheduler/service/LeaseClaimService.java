@@ -3,6 +3,7 @@ package com.samruddhi.scheduler.service;
 import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.entity.Worker;
+import com.samruddhi.scheduler.metrics.SchedulerMetrics;
 import com.samruddhi.scheduler.repository.JobAttemptRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import org.slf4j.Logger;
@@ -39,10 +40,13 @@ public class LeaseClaimService {
 
     private final JobRunRepository runRepository;
     private final JobAttemptRepository attemptRepository;
+    private final SchedulerMetrics metrics;
 
-    public LeaseClaimService(JobRunRepository runRepository, JobAttemptRepository attemptRepository) {
+    public LeaseClaimService(JobRunRepository runRepository, JobAttemptRepository attemptRepository,
+                             SchedulerMetrics metrics) {
         this.runRepository = runRepository;
         this.attemptRepository = attemptRepository;
+        this.metrics = metrics;
     }
 
     /** Atomically claims a QUEUED+due run for an already-selected worker. */
@@ -63,6 +67,7 @@ public class LeaseClaimService {
         run.setLeaseExpiresAt(LocalDateTime.now().plusSeconds(LEASE_SECONDS));
         run.setAttemptCount((run.getAttemptCount() == null ? 0 : run.getAttemptCount()) + 1);
         runRepository.save(run);
+        metrics.runClaimed();
         log.info("Claimed run {} for worker {} (fencing={}, attempt={})",
                 runId, worker.getWorkerName(), run.getFencing(), run.getAttemptCount());
         return Optional.of(new Claim(runId, token, run.getFencing(), run.getAttemptCount()));

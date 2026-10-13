@@ -1,6 +1,7 @@
 package com.samruddhi.scheduler.service;
 
 import com.samruddhi.scheduler.entity.*;
+import com.samruddhi.scheduler.metrics.SchedulerMetrics;
 import com.samruddhi.scheduler.repository.JobAttemptRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import org.slf4j.Logger;
@@ -22,13 +23,15 @@ public class JobRunService {
     private final JobRunRepository runRepository;
     private final JobAttemptRepository attemptRepository;
     private final RetryPolicy retryPolicy;
+    private final SchedulerMetrics metrics;
 
     public JobRunService(JobRunRepository runRepository,
                          JobAttemptRepository attemptRepository,
-                         RetryPolicy retryPolicy) {
+                         RetryPolicy retryPolicy, SchedulerMetrics metrics) {
         this.runRepository = runRepository;
         this.attemptRepository = attemptRepository;
         this.retryPolicy = retryPolicy;
+        this.metrics = metrics;
     }
 
     /**
@@ -71,15 +74,18 @@ public class JobRunService {
         if (fresh.getLeaseToken() == null || !fresh.getLeaseToken().equals(leaseToken)
                 || fresh.getFencing() == null || fresh.getFencing() != expectedFencing) {
             log.warn("Stale lease ack rejected for run {} (fencing/token mismatch, nothing recorded)", runId);
+            metrics.staleAckRejected();
             return;
         }
         if (fresh.getStatus() == RunStatus.SUCCEEDED || fresh.getStatus() == RunStatus.FAILED
                 || fresh.getStatus() == RunStatus.CANCELLED) {
             log.warn("Ack rejected for run {} (already terminal {})", runId, fresh.getStatus());
+            metrics.staleAckRejected();
             return;
         }
         if (attemptRepository.findByRunIdAndAttemptNumber(runId, attemptNumber).isPresent()) {
             log.warn("Duplicate ack for run {} attempt {} ignored (idempotent)", runId, attemptNumber);
+            metrics.staleAckRejected();
             return;
         }
         JobAttempt attempt = JobAttempt.builder()
@@ -93,6 +99,19 @@ public class JobRunService {
                 .endedAt(LocalDateTime.now())
                 .build();
         attemptRepository.save(attempt);
+        if (success) metrics.attemptSucceeded(); else metrics.attemptFailed();
+
+        // Cooperative cancel wins over the ack: the attempt is recorded for
+        // history, but the run converges to CANCELLED, never SUCCEEDED.
+        if (Boolean.TRUE.equals(fresh.getCancelRequested())) {
+            fresh.setStatus(RunStatus.CANCELLED);
+            fresh.setNextAttemptAt(null);
+            fresh.setLeaseToken(null);
+            fresh.setOwnerWorker(null);
+            runRepository.save(fresh);
+            log.info("Run {} converged to CANCELLED after cancel-requested ack", runId);
+            return;
+        }
 
         if (success) {
             fresh.setStatus(RunStatus.SUCCEEDED);

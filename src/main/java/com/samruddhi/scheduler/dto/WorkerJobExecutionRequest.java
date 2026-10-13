@@ -24,6 +24,8 @@ public class WorkerJobExecutionRequest {
     private UUID leaseToken;
     private Long fencing;
     private Integer payloadVersion;
+    /** Per-run payload override (manual triggers); worker prefers it over job payload. */
+    private String runPayload;
     /** Downstream idempotency key: job-&lt;id&gt;-run-&lt;id&gt;-attempt-&lt;n&gt;. */
     private String idempotencyKey;
     private String traceId;

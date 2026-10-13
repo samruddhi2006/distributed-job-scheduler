@@ -3,9 +3,12 @@ package com.samruddhi.scheduler.repository;
 import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.entity.RunStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -16,6 +19,10 @@ import java.util.Optional;
 public interface JobRunRepository extends JpaRepository<JobRun, Long> {
 
     Optional<JobRun> findByJobIdAndOccurrenceKey(Long jobId, String occurrenceKey);
+
+    Optional<JobRun> findByIdempotencyKey(String idempotencyKey);
+
+    long countByStatus(RunStatus status);
 
     List<JobRun> findByStatusAndNextAttemptAtBefore(RunStatus status, LocalDateTime time);
 
@@ -46,4 +53,17 @@ public interface JobRunRepository extends JpaRepository<JobRun, Long> {
     /** Dispatcher fetch: run + job in one query (open-in-view is off). */
     @Query("select r from JobRun r join fetch r.job where r.id = :id")
     Optional<JobRun> findRunWithJob(Long id);
+
+    /** Paged ops history with optional filters; all filters nullable. */
+    @Query("""
+            select r from JobRun r
+            where (:status is null or r.status = :status)
+              and (:jobId is null or r.job.id = :jobId)
+              and (:workerId is null or r.ownerWorker.id = :workerId)
+              and (:from is null or r.createdAt >= :from)
+              and (:to is null or r.createdAt <= :to)
+            """)
+    Page<JobRun> search(@Param("status") RunStatus status, @Param("jobId") Long jobId,
+                        @Param("workerId") Long workerId, @Param("from") LocalDateTime from,
+                        @Param("to") LocalDateTime to, Pageable pageable);
 }

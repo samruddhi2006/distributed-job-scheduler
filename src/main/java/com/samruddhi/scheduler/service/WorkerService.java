@@ -17,11 +17,13 @@ public class WorkerService {
 
 
     private final WorkerRepository workerRepository;
+    private final AuditService audit;
 
 
-    public WorkerService(WorkerRepository workerRepository) {
+    public WorkerService(WorkerRepository workerRepository, AuditService audit) {
 
         this.workerRepository = workerRepository;
+        this.audit = audit;
 
     }
 
@@ -88,6 +90,9 @@ public class WorkerService {
         Worker savedWorker =
                 workerRepository.save(worker);
 
+
+        audit.audit("worker.register", "worker=" + savedWorker.getWorkerName()
+                + " " + savedWorker.getHost() + ":" + savedWorker.getPort());
 
         return mapToResponse(savedWorker);
 
@@ -211,6 +216,7 @@ public class WorkerService {
         Worker worker = workerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Worker not found with id " + id));
         worker.setStatus(WorkerStatus.OFFLINE);
+        audit.audit("worker.deregister", "worker=" + worker.getWorkerName());
         return mapToResponse(workerRepository.save(worker));
     }
 
