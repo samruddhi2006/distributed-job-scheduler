@@ -54,6 +54,9 @@ class RunClaimConcurrencyIT {
         registry.add("DB_URL", PG::getJdbcUrl);
         registry.add("DB_USER", PG::getUsername);
         registry.add("DB_PASS", PG::getPassword);
+        // The container URL is a direct PG URL, so the plain driver must be
+        // used (the Testcontainers JDBC wrapper only accepts jdbc:tc: URLs).
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
     }
 
     @Autowired JobRepository jobRepository;

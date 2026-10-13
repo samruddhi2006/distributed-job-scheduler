@@ -38,8 +38,15 @@ public class JobRunService {
      * Creates the logical run for an occurrence (I1). Exactly-once per
      * (job_id, occurrence_key): concurrent creators race on the UNIQUE
      * constraint; losers get the existing row.
+     *
+     * <p>Deliberately NOT transactional as a whole: each repository call runs
+     * in its own transaction, so a lost UNIQUE race rolls back only the failed
+     * INSERT and the fallback read runs fresh. Wrapping this in an outer
+     * transaction would poison that transaction on a constraint violation.
+     * Callers with an ambient transaction must therefore tolerate
+     * {@link DataIntegrityViolationException} (skip the tick; the next tick
+     * finds the winner's row via the pre-check).
      */
-    @Transactional
     public JobRun getOrCreateRun(Job job, String occurrenceKey, int maxAttempts) {
         Optional<JobRun> existing = runRepository.findByJobIdAndOccurrenceKey(job.getId(), occurrenceKey);
         if (existing.isPresent()) return existing.get();

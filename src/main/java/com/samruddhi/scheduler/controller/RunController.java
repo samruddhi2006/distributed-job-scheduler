@@ -64,6 +64,25 @@ public class RunController {
     }
 
     /**
+     * Reruns a job as a brand-new manual run (new identity), carrying over the
+     * source run's payload override. The source run is never modified — use
+     * {@code retry} to continue the same logical run.
+     */
+    @PostMapping("/{id}/rerun")
+    public ResponseEntity<ApiResponse<JobRunResponse>> rerun(
+            @PathVariable Long id,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            Authentication authentication) {
+        var triggered = runOpsService.rerun(id, idempotencyKey, actor(authentication));
+        return ResponseEntity.status(triggered.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(ApiResponse.<JobRunResponse>builder()
+                        .success(true)
+                        .message(triggered.created() ? "Run rerun successfully" : "Run already exists for idempotency key")
+                        .data(runOpsService.toResponse(triggered.run()))
+                        .timestamp(LocalDateTime.now()).build());
+    }
+
+    /**
      * Cancels a run. QUEUED runs stop durably; RUNNING runs are marked
      * cancel-requested — {@code sideEffectMayContinue=true} honestly reports
      * that an in-flight external effect may still complete.

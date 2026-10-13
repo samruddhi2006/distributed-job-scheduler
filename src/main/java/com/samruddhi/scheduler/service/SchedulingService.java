@@ -13,6 +13,7 @@ import jakarta.persistence.PessimisticLockException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,22 +41,31 @@ import java.util.Optional;
 public class SchedulingService {
 
     private static final Logger log = LoggerFactory.getLogger(SchedulingService.class);
-    private static final int MAX_CATCHUP_ITERATIONS = 500;
 
     private final JobRepository jobRepository;
     private final JobRunRepository runRepository;
     private final JobRunService jobRunService;
     private final OccurrenceKeyGenerator keys;
     private final SchedulerMetrics metrics;
+    private final int maxCatchupIterations;
+    private final String misfirePolicy;
 
     public SchedulingService(JobRepository jobRepository, JobRunRepository runRepository,
                              JobRunService jobRunService, OccurrenceKeyGenerator keys,
-                             SchedulerMetrics metrics) {
+                             SchedulerMetrics metrics,
+                             @Value("${scheduler.max-catchup-slots:500}") int maxCatchupIterations,
+                             @Value("${scheduler.misfire-policy:LATEST_ONLY}") String misfirePolicy) {
         this.jobRepository = jobRepository;
         this.runRepository = runRepository;
         this.jobRunService = jobRunService;
         this.keys = keys;
         this.metrics = metrics;
+        this.maxCatchupIterations = Math.max(1, maxCatchupIterations);
+        this.misfirePolicy = misfirePolicy == null ? "LATEST_ONLY" : misfirePolicy.strip().toUpperCase();
+        if (!"LATEST_ONLY".equals(this.misfirePolicy)) {
+            throw new IllegalArgumentException(
+                    "Unsupported scheduler.misfire-policy '" + misfirePolicy + "' (supported: LATEST_ONLY)");
+        }
     }
 
     /**
@@ -91,7 +101,7 @@ public class SchedulingService {
         // Misfire catch-up: collapse to the latest due slot (bounded).
         int skipped = 0;
         var latest = slot;
-        while (skipped < MAX_CATCHUP_ITERATIONS) {
+        while (skipped < maxCatchupIterations) {
             var following = keys.nextSlot(job.getScheduleExpression(), zone, latest.slot().toInstant()).orElse(null);
             if (following == null || following.slot().toInstant().isAfter(now)) break;
             latest = following;
@@ -119,7 +129,10 @@ public class SchedulingService {
                     job.getId(), latest.occurrenceKey()).isPresent();
             run = jobRunService.getOrCreateRun(job, latest.occurrenceKey(), maxAttempts);
             if (!preexisting) metrics.runCreated();
-        } catch (OptimisticLockException | PessimisticLockException | PessimisticLockingFailureException e) {
+        } catch (OptimisticLockException | PessimisticLockException | PessimisticLockingFailureException
+                | DataIntegrityViolationException e) {
+            // Lost a creation race (or lock race): the winner's row is found
+            // via pre-check on the next tick. Skipping is always safe here.
             log.debug("Run creation raced for job {}, skipping", jobId);
             return Optional.empty();
         }

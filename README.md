@@ -1,5 +1,13 @@
 # Distributed Job Scheduler
 
+> **Current status (2026-10):** durable run/attempt model, claim/lease protocol,
+> persistent retries, run ops APIs, metrics, and Docker/CI scaffolding are
+> implemented and unit-tested. Default runtime is `dispatch.mode=legacy`; the
+> durable path activates via cutover (see `docs/cutover.md`). Start with
+> `docs/api.md` (contracts), `docs/operations.md` (runbook), `docs/security.md`
+> (baseline), `docs/invariants.md` (guarantees). The long narrative below
+> describes the original MVP design and remains background reading.
+
 A backend system for scheduling, executing, monitoring, and retrying jobs across distributed worker nodes.
 
 The project is built using **Java + Spring Boot + Spring Data JPA + REST APIs** and follows a scheduler-worker architecture.

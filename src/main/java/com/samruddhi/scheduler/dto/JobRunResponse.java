@@ -22,6 +22,8 @@ public class JobRunResponse {
     private Boolean cancelRequested;
     /** Latest attempt error, null when none — populated on single-get and pages. */
     private String failureReason;
+    /** Wall-clock span from first attempt start to last attempt end, ms; null when no attempts. */
+    private Long durationMs;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

@@ -54,8 +54,11 @@ public class RunOpsService {
      * Manually triggers a run outside the cron schedule. Idempotent under a
      * client-supplied key: repeats return the existing run instead of creating
      * a duplicate (2026-PLAN §6).
+     *
+     * <p>Deliberately NOT transactional as a whole (see
+     * {@code JobRunService.getOrCreateRun}): the idempotency race must roll
+     * back only the failed INSERT, never the caller's transaction.
      */
-    @Transactional
     public Triggered triggerManual(Long jobId, String payloadOverride, String idempotencyKey, String actor) {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job not found with id " + jobId));
@@ -89,6 +92,22 @@ public class RunOpsService {
             }
             throw e;
         }
+    }
+
+    /**
+     * Reruns a job as a brand-new manual run (new identity), optionally carrying
+     * over the source run's payload override. Unlike {@link #retryRun}, this
+     * never touches the source run's state or history. Read-only itself; the
+     * insert happens in {@link #triggerManual}'s own transaction.
+     */
+    public Triggered rerun(Long sourceRunId, String idempotencyKey, String actor) {
+        JobRun source = runRepository.findById(sourceRunId)
+                .orElseThrow(() -> new ResourceNotFoundException("Run not found with id " + sourceRunId));
+        Long jobId = source.getJob() != null ? source.getJob().getId() : null;
+        if (jobId == null) {
+            throw new IllegalStateException("Source run " + sourceRunId + " has no job; cannot rerun");
+        }
+        return triggerManual(jobId, source.getRunPayload(), idempotencyKey, actor);
     }
 
     /** Requeues an eligible FAILED/CANCELLED run for another attempt (same identity). */
@@ -170,9 +189,18 @@ public class RunOpsService {
     }
 
     public JobRunResponse toResponse(JobRun run) {
-        String failureReason = attemptRepository.findByRunIdOrderByAttemptNumberAsc(run.getId()).stream()
+        List<JobAttempt> attempts = attemptRepository.findByRunIdOrderByAttemptNumberAsc(run.getId());
+        String failureReason = attempts.stream()
                 .reduce((first, second) -> second)
                 .map(JobAttempt::getError).orElse(null);
+        Long durationMs = null;
+        if (!attempts.isEmpty()) {
+            LocalDateTime start = attempts.get(0).getStartedAt();
+            LocalDateTime end = attempts.get(attempts.size() - 1).getEndedAt();
+            if (start != null && end != null && !end.isBefore(start)) {
+                durationMs = java.time.Duration.between(start, end).toMillis();
+            }
+        }
         return JobRunResponse.builder()
                 .id(run.getId())
                 .jobId(run.getJob() != null ? run.getJob().getId() : null)
@@ -185,6 +213,7 @@ public class RunOpsService {
                 .fencing(run.getFencing())
                 .cancelRequested(run.getCancelRequested())
                 .failureReason(failureReason)
+                .durationMs(durationMs)
                 .createdAt(run.getCreatedAt())
                 .updatedAt(run.getUpdatedAt())
                 .build();

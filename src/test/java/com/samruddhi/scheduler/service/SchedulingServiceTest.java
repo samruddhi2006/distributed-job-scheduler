@@ -9,9 +9,9 @@ import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import com.samruddhi.scheduler.scheduler.OccurrenceKeyGenerator;
 import jakarta.persistence.PessimisticLockException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -36,7 +36,13 @@ class SchedulingServiceTest {
     @Mock com.samruddhi.scheduler.metrics.SchedulerMetrics metrics;
     @Spy OccurrenceKeyGenerator keys = new OccurrenceKeyGenerator();
 
-    @InjectMocks SchedulingService schedulingService;
+    SchedulingService schedulingService;
+
+    @BeforeEach
+    void setUp() {
+        schedulingService = new SchedulingService(
+                jobRepository, runRepository, jobRunService, keys, metrics, 500, "LATEST_ONLY");
+    }
 
     private Job job() {
         // Cursor columns are UTC instants; build them in UTC explicitly so the
@@ -102,5 +108,11 @@ class SchedulingServiceTest {
         assertTrue(schedulingService.ensureDueRun(9L).isEmpty());
         assertNotNull(j.getNextRunAt());
         verify(jobRunService, never()).getOrCreateRun(any(), anyString(), anyInt());
+    }
+
+    @Test
+    void rejectsUnsupportedMisfirePolicy() {
+        assertThrows(IllegalArgumentException.class, () -> new SchedulingService(
+                jobRepository, runRepository, jobRunService, keys, metrics, 500, "FULL_CATCH_UP"));
     }
 }

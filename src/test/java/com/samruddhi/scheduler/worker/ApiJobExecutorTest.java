@@ -1,6 +1,6 @@
 package com.samruddhi.scheduler.worker;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.entity.JobType;
 import com.samruddhi.scheduler.exception.WorkerExecutionException;
@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ApiJobExecutorTest {
 
     private ApiJobExecutor executor(String allowlist) {
-        return new ApiJobExecutor(RestClient.builder(), new ObjectMapper(), allowlist);
+        return new ApiJobExecutor(RestClient.builder(), JsonMapper.builder().build(), allowlist);
     }
 
     private Job job(String payload) {

@@ -32,6 +32,8 @@ public interface JobRunRepository extends JpaRepository<JobRun, Long> {
 
     boolean existsByJobIdAndStatusIn(Long jobId, List<RunStatus> statuses);
 
+    boolean existsByJobIdAndStatusInAndIdNot(Long jobId, List<RunStatus> statuses, Long id);
+
     @Query(value = """
             SELECT * FROM job_run
             WHERE status = 'QUEUED' AND (next_attempt_at IS NULL OR next_attempt_at <= :now)

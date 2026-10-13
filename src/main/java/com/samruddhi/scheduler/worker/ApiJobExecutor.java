@@ -1,7 +1,7 @@
 package com.samruddhi.scheduler.worker;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.exception.WorkerExecutionException;
 import org.slf4j.Logger;
@@ -75,9 +75,7 @@ public class ApiJobExecutor implements JobExecutor {
             }
             JsonNode headers = node.path("headers");
             if (headers.isObject()) {
-                var fields = headers.fields();
-                while (fields.hasNext()) {
-                    var entry = fields.next();
+                for (var entry : headers.properties()) {
                     String name = entry.getKey().strip();
                     // Never allow payload headers to override security/identity headers.
                     if (name.equalsIgnoreCase("idempotency-key") || name.equalsIgnoreCase("x-worker-token")

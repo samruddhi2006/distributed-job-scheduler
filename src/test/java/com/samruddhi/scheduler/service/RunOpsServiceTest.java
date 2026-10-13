@@ -141,6 +141,56 @@ class RunOpsServiceTest {
     }
 
     @Test
+    void rerunCreatesNewRunLeavingSourceUntouched() {
+        JobRun source = run(RunStatus.FAILED, 2);
+        source.setRunPayload("{\"url\":\"http://x\"}");
+        when(runRepository.findById(1L)).thenReturn(Optional.of(source));
+        when(jobRepository.findById(9L)).thenReturn(Optional.of(job(JobStatus.ACTIVE)));
+        when(runRepository.saveAndFlush(any())).thenAnswer(i -> {
+            JobRun r = i.getArgument(0);
+            r.setId(2L);
+            return r;
+        });
+        var result = ops.rerun(1L, null, "tester");
+        assertTrue(result.created());
+        assertEquals(2L, result.run().getId());
+        assertEquals("{\"url\":\"http://x\"}", result.run().getRunPayload());
+        assertEquals(RunStatus.FAILED, source.getStatus());
+        verify(runRepository, never()).save(any());
+    }
+
+    @Test
+    void rerunUnknownSource404() {
+        when(runRepository.findById(1L)).thenReturn(Optional.empty());
+        assertThrows(ResourceNotFoundException.class, () -> ops.rerun(1L, null, "t"));
+    }
+
+    @Test
+    void toResponseComputesDurationAndFailureReason() {
+        JobRun r = run(RunStatus.FAILED, 2);
+        var a1 = com.samruddhi.scheduler.entity.JobAttempt.builder().attemptNumber(1)
+                .status(com.samruddhi.scheduler.entity.AttemptStatus.SUCCEEDED)
+                .startedAt(LocalDateTime.now().minusSeconds(90)).endedAt(LocalDateTime.now().minusSeconds(80)).build();
+        var a2 = com.samruddhi.scheduler.entity.JobAttempt.builder().attemptNumber(2)
+                .status(com.samruddhi.scheduler.entity.AttemptStatus.FAILED).error("boom")
+                .startedAt(LocalDateTime.now().minusSeconds(10)).endedAt(LocalDateTime.now()).build();
+        when(attemptRepository.findByRunIdOrderByAttemptNumberAsc(1L)).thenReturn(List.of(a1, a2));
+        var response = ops.toResponse(r);
+        assertEquals("boom", response.getFailureReason());
+        assertNotNull(response.getDurationMs());
+        assertTrue(response.getDurationMs() >= 80000 && response.getDurationMs() <= 120000);
+    }
+
+    @Test
+    void toResponseNullDurationWithoutAttempts() {
+        JobRun r = run(RunStatus.QUEUED, 0);
+        when(attemptRepository.findByRunIdOrderByAttemptNumberAsc(1L)).thenReturn(List.of());
+        var response = ops.toResponse(r);
+        assertNull(response.getDurationMs());
+        assertNull(response.getFailureReason());
+    }
+
+    @Test
     void searchValidatesPageSize() {
         assertThrows(IllegalArgumentException.class,
                 () -> ops.searchRuns(null, null, null, null, null, 0, 500));

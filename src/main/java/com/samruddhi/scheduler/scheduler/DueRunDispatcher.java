@@ -76,9 +76,13 @@ public class DueRunDispatcher {
         if (opt.isEmpty()) return false;
         Job job = opt.get().getJob();
 
+        // Overlap policy enforced against OTHER runs: without this, two QUEUED
+        // manual triggers for allowOverlap=false jobs would dispatch concurrently.
         if (Boolean.FALSE.equals(job.getAllowOverlap())
-                && runRepository.existsByJobIdAndStatusIn(job.getId(), List.of(RunStatus.RUNNING))) {
-            log.debug("Run {} deferred (job {} has a RUNNING run, overlap=false)", runId, job.getId());
+                && (runRepository.existsByJobIdAndStatusIn(job.getId(), List.of(RunStatus.RUNNING))
+                    || runRepository.existsByJobIdAndStatusInAndIdNot(job.getId(),
+                            List.of(RunStatus.QUEUED, RunStatus.RUNNING), runId))) {
+            log.debug("Run {} deferred (job {} has another active run, overlap=false)", runId, job.getId());
             return false;
         }
 

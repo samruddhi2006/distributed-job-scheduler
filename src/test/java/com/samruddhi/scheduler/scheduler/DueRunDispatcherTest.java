@@ -66,6 +66,17 @@ class DueRunDispatcherTest {
     }
 
     @Test
+    void defersSecondQueuedRunForNonOverlapJob() {
+        JobRun r = run(job(false));
+        when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
+        when(runRepository.existsByJobIdAndStatusIn(9L, List.of(RunStatus.RUNNING))).thenReturn(false);
+        when(runRepository.existsByJobIdAndStatusInAndIdNot(
+                9L, List.of(RunStatus.QUEUED, RunStatus.RUNNING), 1L)).thenReturn(true);
+        assertFalse(dispatcher.dispatchDueRun(1L));
+        verifyNoInteractions(selectionService, claimService, workerClient);
+    }
+
+    @Test
     void leavesQueuedWhenNoWorker() {
         JobRun r = run(job(true));
         when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));

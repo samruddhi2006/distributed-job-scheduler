@@ -26,6 +26,13 @@
 - `next_attempt_at` persisted; poller claims atomically; crash-safe.
 
 ## Health vs ownership
-- Heartbeat expiry = suspicion (`SUSPECT`), not proof of stop.
+- Heartbeat expiry = suspicion (`INACTIVE`), not proof of stop.
 - Lease expiry + fencing generation = recovery trigger.
 - Slow worker late completion with stale token is rejected.
+
+## Cancellation (convergent, never destructive)
+- `QUEUED` cancel transitions durably to `CANCELLED` and is never requeued.
+- `RUNNING` cancel sets `cancel_requested`: renewals effectively revoked,
+  worker pre-checks and the reconciler converge to `CANCELLED`; in-flight side
+  effects may still complete and are recorded, never hidden.
+- Terminal states (`SUCCEEDED/FAILED/CANCELLED`) are immutable to late acks.
