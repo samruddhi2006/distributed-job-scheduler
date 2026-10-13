@@ -3,6 +3,7 @@ package com.samruddhi.scheduler.service;
 import com.samruddhi.scheduler.dto.WorkerJobExecutionRequest;
 import com.samruddhi.scheduler.dto.WorkerJobExecutionResponse;
 import com.samruddhi.scheduler.entity.Job;
+import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.exception.ResourceNotFoundException;
 import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.worker.JobExecutor;
@@ -58,6 +59,14 @@ public class WorkerExecutionService {
                     job.getType()
             );
 
+            if (job.getStatus() != JobStatus.ACTIVE) {
+                return WorkerJobExecutionResponse.builder()
+                        .success(false)
+                        .message("Job is not ACTIVE (status=" + job.getStatus() + ")")
+                        .executionId(request.getExecutionId())
+                        .build();
+            }
+
             JobExecutor executor =
                     jobExecutorFactory.getExecutor(
                             job.getType()
@@ -69,7 +78,7 @@ public class WorkerExecutionService {
                     job.getName()
             );
 
-            executor.execute(job);
+            String output = executor.execute(job);
 
             log.info(
                     "Job {} executed successfully",
@@ -79,6 +88,9 @@ public class WorkerExecutionService {
             return WorkerJobExecutionResponse.builder()
                     .success(true)
                     .message("Job executed successfully")
+                    .output(output != null && output.length() > 65536
+                            ? output.substring(0, 65536) + "...[truncated]" : output)
+                    .executionId(request.getExecutionId())
                     .build();
 
         } catch (Exception exception) {
@@ -97,6 +109,7 @@ public class WorkerExecutionService {
                                     ? exception.getMessage()
                                     : "Job execution failed"
                     )
+                    .executionId(request.getExecutionId())
                     .build();
         }
     }

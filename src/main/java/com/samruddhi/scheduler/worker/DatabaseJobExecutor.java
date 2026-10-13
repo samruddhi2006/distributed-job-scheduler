@@ -1,16 +1,81 @@
 package com.samruddhi.scheduler.worker;
 
 import com.samruddhi.scheduler.entity.Job;
+import com.samruddhi.scheduler.exception.WorkerExecutionException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Executes read-only SQL. Only SELECT/WITH/EXPLAIN allowed.
+ * Uses the app DataSource (ideally a read-only role in production).
+ * Write access must be an explicit, separately authorized capability (not this executor).
+ */
 @Component
 public class DatabaseJobExecutor implements JobExecutor {
 
-    @Override
-    public void execute(Job job) {
+    private static final Logger log = LoggerFactory.getLogger(DatabaseJobExecutor.class);
+    private static final int MAX_OUTPUT = 65536;
+    private static final int MAX_ROWS = 1000;
 
-        System.out.println(
-                "Executing DATABASE job: " + job.getName()
-        );
+    private final JdbcTemplate jdbcTemplate;
+
+    public DatabaseJobExecutor(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Override
+    public String execute(Job job) {
+        if (job.getPayload() == null || job.getPayload().isBlank()) {
+            throw new WorkerExecutionException("Database job payload must contain SQL");
+        }
+        String sql = job.getPayload().strip();
+        validateReadOnly(sql);
+        int timeoutSeconds = job.getTimeoutSeconds() != null ? job.getTimeoutSeconds() : 30;
+        log.info("Database executor running read-only query (timeout {}s)", timeoutSeconds);
+        try {
+            jdbcTemplate.setQueryTimeout(timeoutSeconds);
+            List<java.util.Map<String, Object>> rows = jdbcTemplate.queryForList(limitRows(sql));
+            StringBuilder sb = new StringBuilder("rows=").append(rows.size()).append("\n");
+            for (var row : rows) {
+                sb.append(row).append("\n");
+                if (sb.length() > MAX_OUTPUT) break;
+            }
+            return truncate(sb.toString());
+        } catch (WorkerExecutionException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new WorkerExecutionException("Query failed: " + e.getMessage(), e);
+        }
+    }
+
+    void validateReadOnly(String sql) {
+        String normalized = sql.strip().toUpperCase(Locale.ROOT);
+        // Strip leading comments/parens for the check.
+        String head = normalized.replaceAll("^(\\s|\\([^)]*\\)|/\\*.*?\\*/|--[^\\n]*\\n)+", "");
+        boolean allowed = head.startsWith("SELECT") || head.startsWith("WITH") || head.startsWith("EXPLAIN");
+        if (!allowed) {
+            throw new WorkerExecutionException("Only read-only SELECT/WITH/EXPLAIN queries allowed");
+        }
+        // Defense-in-depth: reject stacked destructive statements even inside CTE text.
+        for (String keyword : List.of("INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "TRUNCATE", "GRANT", "REVOKE", "COPY", "CALL")) {
+            if (normalized.matches("(?s).*\\b" + keyword + "\\b.*") && !head.startsWith("WITH")) {
+                throw new WorkerExecutionException("Disallowed keyword in read-only query: " + keyword);
+            }
+        }
+    }
+
+    private String limitRows(String sql) {
+        String upper = sql.toUpperCase(Locale.ROOT);
+        if (upper.contains("LIMIT")) return sql;
+        return sql + " LIMIT " + MAX_ROWS;
+    }
+
+    private String truncate(String s) {
+        return s.length() <= MAX_OUTPUT ? s : s.substring(0, MAX_OUTPUT) + "...[truncated]";
     }
 }
