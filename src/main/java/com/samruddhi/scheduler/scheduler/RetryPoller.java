@@ -5,6 +5,7 @@ import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.service.JobDispatchService;
 import com.samruddhi.scheduler.service.JobRunService;
 import com.samruddhi.scheduler.service.WorkerSelectionService;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,6 +45,7 @@ public class RetryPoller {
     }
 
     @Scheduled(fixedDelayString = "${scheduler.retry-poller-ms:15000}")
+    @SchedulerLock(name = "retryPoll", lockAtMostFor = "50s", lockAtLeastFor = "5s")
     @Transactional
     public void poll() {
         try {

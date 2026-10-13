@@ -80,4 +80,48 @@ public class WorkerController {
 
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/{id}/heartbeat")
+    public ResponseEntity<ApiResponse<WorkerResponse>> heartbeat(
+            @PathVariable Long id) {
+
+        ApiResponse<WorkerResponse> response =
+                ApiResponse.<WorkerResponse>builder()
+                        .success(true)
+                        .message("Heartbeat recorded")
+                        .data(workerService.updateHeartbeat(id))
+                        .timestamp(LocalDateTime.now())
+                        .build();
+
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/active")
+    public ResponseEntity<ApiResponse<List<WorkerResponse>>> getActiveWorkers() {
+
+        ApiResponse<List<WorkerResponse>> response =
+                ApiResponse.<List<WorkerResponse>>builder()
+                        .success(true)
+                        .message("Active workers fetched successfully")
+                        .data(workerService.getActiveWorkers())
+                        .timestamp(LocalDateTime.now())
+                        .build();
+
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<WorkerResponse>> deregisterWorker(
+            @PathVariable Long id) {
+
+        ApiResponse<WorkerResponse> response =
+                ApiResponse.<WorkerResponse>builder()
+                        .success(true)
+                        .message("Worker deregistered")
+                        .data(workerService.deregisterWorker(id))
+                        .timestamp(LocalDateTime.now())
+                        .build();
+
+        return ResponseEntity.ok(response);
+    }
 }

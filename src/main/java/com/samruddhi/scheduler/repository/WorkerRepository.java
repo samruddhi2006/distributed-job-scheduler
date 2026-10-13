@@ -16,4 +16,6 @@ public interface WorkerRepository extends JpaRepository<Worker, Long> {
 
     List<Worker> findByStatus(WorkerStatus status);
 
+    List<Worker> findByLastHeartbeatBefore(java.time.LocalDateTime time);
+
 }

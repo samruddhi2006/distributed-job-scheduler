@@ -59,6 +59,9 @@ worker:
 scheduler:
   poll-ms: ${SCHEDULER_POLL_MS:15000}
   retry-poller-ms: ${SCHEDULER_RETRY_POLLER_MS:15000}
+  retry-batch-size: 50
+  health-monitor-ms: 30000
+  reconciler-ms: 30000
 
 retry:
   base-delay-seconds: ${RETRY_BASE_DELAY_S:60}

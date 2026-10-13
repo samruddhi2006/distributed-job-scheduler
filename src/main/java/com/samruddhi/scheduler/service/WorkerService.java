@@ -202,6 +202,18 @@ public class WorkerService {
                 );
     }
 
+    /**
+     * Deregisters a worker (OFFLINE). Stops future dispatch; in-flight leases
+     * expire via the reconciler rather than being force-killed.
+     */
+    @Transactional
+    public WorkerResponse deregisterWorker(Long id) {
+        Worker worker = workerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Worker not found with id " + id));
+        worker.setStatus(WorkerStatus.OFFLINE);
+        return mapToResponse(workerRepository.save(worker));
+    }
+
     private WorkerResponse mapToResponse(
             Worker worker
     ) {

@@ -6,6 +6,7 @@ import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.service.JobDispatchService;
 import com.samruddhi.scheduler.service.WorkerSelectionService;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -42,6 +43,7 @@ public class JobScheduler {
     }
 
     @Scheduled(fixedDelayString = "${scheduler.poll-ms:15000}")
+    @SchedulerLock(name = "jobPoll", lockAtMostFor = "50s", lockAtLeastFor = "5s")
     public void runScheduler() {
 
         try {
