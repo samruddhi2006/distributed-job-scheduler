@@ -36,7 +36,7 @@ public class WorkerHeartbeat {
         this.workerService = workerService;
     }
 
-    @Scheduled(fixedDelay = 30000)
+    @Scheduled(fixedDelayString = "${worker.heartbeat.interval-ms:30000}")
     public void sendHeartbeat() {
 
         if (worker == null) {

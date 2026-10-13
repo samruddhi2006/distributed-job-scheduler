@@ -12,7 +12,9 @@
    checks; late acks with stale tokens are rejected.
 
 ## State model
-- `Job`: definition + schedule config (`ENABLED/DISABLED/PAUSED`).
+- `Job`: definition + schedule config (`ACTIVE/PAUSED`; legacy `COMPLETED/FAILED`
+  values retained for read-compat, not used for scheduling. A rename to
+  `ENABLED/DISABLED` is deferred — no behavior change).
 - `JobRun`: one logical occurrence (`QUEUED/RUNNING/SUCCEEDED/FAILED/CANCELLED`,
   `next_attempt_at`, lease columns). Retry state lives here.
 - `JobAttempt`: one worker try, append-only

@@ -63,6 +63,7 @@ public class ApiJobExecutor implements JobExecutor {
         String url;
         String method = "GET";
         String body = null;
+        java.util.Map<String, String> extraHeaders = new java.util.LinkedHashMap<>();
         try {
             JsonNode node = objectMapper.readTree(job.getPayload());
             url = node.path("url").asText(null);
@@ -71,6 +72,18 @@ public class ApiJobExecutor implements JobExecutor {
             }
             if (node.has("body") && !node.path("body").isNull()) {
                 body = node.path("body").isTextual() ? node.path("body").asText() : node.path("body").toString();
+            }
+            JsonNode headers = node.path("headers");
+            if (headers.isObject()) {
+                var fields = headers.fields();
+                while (fields.hasNext()) {
+                    var entry = fields.next();
+                    String name = entry.getKey().strip();
+                    // Never allow payload headers to override security/identity headers.
+                    if (name.equalsIgnoreCase("idempotency-key") || name.equalsIgnoreCase("x-worker-token")
+                            || name.equalsIgnoreCase("authorization") || name.isBlank()) continue;
+                    extraHeaders.put(name, entry.getValue().asText(""));
+                }
             }
         } catch (WorkerExecutionException e) {
             throw e;
@@ -90,6 +103,9 @@ public class ApiJobExecutor implements JobExecutor {
             var spec = restClient.method(HttpMethod.valueOf(method))
                     .uri(URI.create(url))
                     .header("Content-Type", "application/json");
+            for (var header : extraHeaders.entrySet()) {
+                spec = spec.header(header.getKey(), header.getValue());
+            }
             if (context.idempotencyKey() != null && !context.idempotencyKey().isBlank()) {
                 spec = spec.header("Idempotency-Key", context.idempotencyKey());
             }
