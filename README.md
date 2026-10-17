@@ -2,11 +2,38 @@
 
 > **Current status (2026-10):** durable run/attempt model, claim/lease protocol,
 > persistent retries, run ops APIs, metrics, and Docker/CI scaffolding are
-> implemented and unit-tested. Default runtime is `dispatch.mode=legacy`; the
-> durable path activates via cutover (see `docs/cutover.md`). Start with
-> `docs/api.md` (contracts), `docs/operations.md` (runbook), `docs/security.md`
-> (baseline), `docs/invariants.md` (guarantees). The long narrative below
-> describes the original MVP design and remains background reading.
+> implemented and tested (unit + PostgreSQL-backed concurrency ITs). Overlap is
+> enforced by a job-row-locked claim, the reconciler is bounded and honors
+> retry exhaustion with backoff, renewals/acks are fencing-guarded and
+> duplicate-safe, and V6 aligns entities with the schema (CHECKs included);
+> V7 adds dispatcher indexes, V8 the durable audit trail (`GET /audit`,
+> written in the same transaction as the mutation it records), and V9 the
+> account model: DB users (`ADMIN`/`OPERATOR`, BCrypt), open signup for
+> OPERATORs, revocable opaque Bearer session tokens, DB-backed Basic for
+> scripts, admin user management (`/users`), in-app password change, and the
+> role matrix enforced per request (proven by `AuthFlowIT`).
+> A React + TypeScript operations console — **FlowOps**, a dark-first live
+> observability UI (`frontend/`, 18 pages incl. signup, users, and audit log)
+> with KPI tiles, dependency-free SVG charts, run/attempt timelines, grouped
+> navigation, a Ctrl+K command palette, and a light theme. It talks to the
+> scheduler via `GET /monitoring/summary`,
+> `GET /runs/attempts`, `GET /audit` and the run/worker APIs. Default runtime
+> is `dispatch.mode=durable` (set `DISPATCH_MODE=legacy` to fall back; see
+> `docs/cutover.md`). Start with
+> `docs/api.md` (contracts), `docs/openapi.yaml` (machine-readable contract),
+> `docs/operations.md` (runbook), `docs/security.md` (baseline),
+> `docs/invariants.md` (guarantees).
+>
+> **Run it:** `cp .env.example .env` (set real secrets) →
+> `docker compose up --build` → dashboard at http://localhost:3000,
+> scheduler at http://localhost:8080. Local dev: `./mvnw test` (backend),
+> `cd frontend && npm install && npm run dev` (UI at :5173, proxied to :8080).
+>
+> **Start here:** `execute.md` (ordered runbook for everything) →
+> `docs/architecture.md` (system design in plain words) →
+> `docs/invariants.md` (guarantees) → `docs/api.md` + `docs/openapi.yaml`
+> (contracts) → `docs/cutover.md` (mode switch) → `docs/operations.md` +
+> `docs/security.md` (runbook + baseline).
 
 A backend system for scheduling, executing, monitoring, and retrying jobs across distributed worker nodes.
 

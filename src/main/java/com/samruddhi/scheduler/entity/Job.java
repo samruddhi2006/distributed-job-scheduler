@@ -21,6 +21,8 @@ public class Job {
     @Column(nullable = false)
     private String name;
 
+    /** Matches V1 VARCHAR(1024); the JPA default (255) would diverge. */
+    @Column(length = 1024)
     private String description;
 
     @Enumerated(EnumType.STRING)
@@ -42,7 +44,9 @@ public class Job {
     @Column(nullable = false)
     private JobStatus status;
 
-    private String timezone;
+    /** IANA zone; NULL rows (pre-V6) are treated as UTC everywhere. */
+    @Builder.Default
+    private String timezone = "UTC";
 
     @Column(name = "allow_overlap")
     @Builder.Default

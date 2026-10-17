@@ -36,4 +36,20 @@ class RetryPolicyTest {
     void negativeIndexTreatedAsZero() {
         assertEquals(policy.boundSeconds(0), policy.boundSeconds(-5));
     }
+
+    @Test
+    void perJobBaseOverridesGlobalBase() {
+        assertEquals(5, policy.boundSeconds(0, 5));
+        assertEquals(10, policy.boundSeconds(1, 5));
+        assertEquals(3600, policy.boundSeconds(20, 5));
+        assertEquals(policy.boundSeconds(2), policy.boundSeconds(2, 60));
+    }
+
+    @Test
+    void perJobDelaysStayWithinJobBound() {
+        for (int i = 0; i < 200; i++) {
+            long seconds = policy.nextDelay(3, 5).getSeconds();
+            assertTrue(seconds >= 0 && seconds <= 40, "delay out of job bound: " + seconds);
+        }
+    }
 }

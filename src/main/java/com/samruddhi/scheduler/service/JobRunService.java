@@ -7,6 +7,8 @@ import com.samruddhi.scheduler.repository.JobRunRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -76,7 +78,7 @@ public class JobRunService {
     @Transactional
     public void recordAttemptResult(Long runId, Worker worker, UUID leaseToken, long expectedFencing,
                                     int attemptNumber, boolean success, String output, String error) {
-        JobRun fresh = runRepository.findById(runId)
+        JobRun fresh = runRepository.findByIdForUpdate(runId)
                 .orElseThrow(() -> new IllegalStateException("Run vanished: " + runId));
         if (fresh.getLeaseToken() == null || !fresh.getLeaseToken().equals(leaseToken)
                 || fresh.getFencing() == null || fresh.getFencing() != expectedFencing) {
@@ -105,7 +107,15 @@ public class JobRunService {
                 .error(truncate(error))
                 .endedAt(LocalDateTime.now())
                 .build();
-        attemptRepository.save(attempt);
+        try {
+            attemptRepository.saveAndFlush(attempt);
+        } catch (DataIntegrityViolationException e) {
+            // Lost a duplicate-delivery race: another thread already recorded
+            // this (run, attempt). Idempotent no-op, never a 500.
+            log.warn("Duplicate attempt row for run {} attempt {} ignored (idempotent)", runId, attemptNumber);
+            metrics.staleAckRejected();
+            return;
+        }
         if (success) metrics.attemptSucceeded(); else metrics.attemptFailed();
 
         // Cooperative cancel wins over the ack: the attempt is recorded for
@@ -131,9 +141,13 @@ public class JobRunService {
                 fresh.setStatus(RunStatus.FAILED);
                 fresh.setNextAttemptAt(null);
             } else {
-                // zero-based retry index = attemptsMade (attempt 1 done -> n=0 for next delay)
+                // zero-based retry index = attemptsMade (attempt 1 done -> n=0 for next delay).
+                // The job's own retryDelaySeconds is the base; the global cap still applies.
+                Integer configured = fresh.getJob() != null ? fresh.getJob().getRetryDelaySeconds() : null;
+                long base = configured == null || configured < 1
+                        ? retryPolicy.getBaseDelaySeconds() : configured;
                 fresh.setStatus(RunStatus.QUEUED);
-                fresh.setNextAttemptAt(retryPolicy.nextAttemptAt(attemptsMade));
+                fresh.setNextAttemptAt(retryPolicy.nextAttemptAt(attemptsMade, base));
                 fresh.setLeaseToken(null);
                 fresh.setOwnerWorker(null);
             }
@@ -141,19 +155,40 @@ public class JobRunService {
         runRepository.save(fresh);
     }
 
+    /**
+     * Consumes a manual/triggered run after the LEGACY path dispatches it.
+     * Legacy dispatch reports its outcome only to {@code job_execution}; the
+     * durable row would otherwise stay QUEUED+due and the retry poller would
+     * re-dispatch the same logical run every tick (duplicate side effects).
+     * Clearing {@code nextAttemptAt} removes it from the due set while keeping
+     * the row as audit history for cutover reconciliation. Crash between
+     * dispatch and consume still re-fires once — at-least-once, documented.
+     *
+     * @return false when the run was already consumed, terminal, or gone.
+     */
     @Transactional
-    public void markCancelled(Long runId) {
-        runRepository.findById(runId).ifPresent(r -> {
-            r.setStatus(RunStatus.CANCELLED);
-            r.setNextAttemptAt(null);
-            runRepository.save(r);
-        });
+    public boolean consumeLegacyDispatch(Long runId) {
+        Optional<JobRun> opt = runRepository.findByIdForUpdate(runId);
+        if (opt.isEmpty()) return false;
+        JobRun run = opt.get();
+        if (run.getStatus() != RunStatus.QUEUED) return false;
+        run.setNextAttemptAt(null);
+        run.setLeaseToken(null);
+        run.setOwnerWorker(null);
+        runRepository.save(run);
+        log.info("Consumed legacy-dispatched run {} (outcome lives in job_execution)", runId);
+        return true;
     }
 
     @Transactional(readOnly = true)
     public List<JobRun> dueRetries(LocalDateTime now, int limit) {
-        List<JobRun> due = runRepository.findByStatusAndNextAttemptAtBefore(RunStatus.QUEUED, now);
-        return due.stream().limit(limit).toList();
+        // Bounded oldest-first page: deterministic under concurrency and safe
+        // against unbounded result sets no matter how large the backlog grows.
+        return runRepository.findByStatusAndNextAttemptAtBefore(
+                RunStatus.QUEUED, now,
+                PageRequest.of(0, Math.max(1, limit),
+                        Sort.by(Sort.Direction.ASC, "nextAttemptAt").and(Sort.by("id"))))
+                .getContent();
     }
 
     private String truncate(String s) {

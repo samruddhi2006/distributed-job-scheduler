@@ -29,11 +29,17 @@ public class RetryPolicy {
         this.maxDelaySeconds = Math.max(1, maxDelaySeconds);
     }
 
-    /** Zero-based retry index -> capped exponential bound. */
+    /** Zero-based retry index -> capped exponential bound with the configured base. */
     public long boundSeconds(int zeroBasedRetryIndex) {
+        return boundSeconds(zeroBasedRetryIndex, baseDelaySeconds);
+    }
+
+    /** Same bound with an explicit per-job base delay (falls back to configured base for null/invalid). */
+    public long boundSeconds(int zeroBasedRetryIndex, long baseDelay) {
         int n = Math.max(0, zeroBasedRetryIndex);
+        long base = Math.max(1, baseDelay);
         // Saturating multiply to avoid overflow for large n.
-        long bound = baseDelaySeconds;
+        long bound = base;
         for (int i = 0; i < n && bound < maxDelaySeconds; i++) {
             bound = Math.min(maxDelaySeconds, bound * 2);
         }
@@ -42,12 +48,25 @@ public class RetryPolicy {
 
     /** Full-jitter sample in [0, bound]. Never exceeds maxDelaySeconds. */
     public Duration nextDelay(int zeroBasedRetryIndex) {
-        long bound = boundSeconds(zeroBasedRetryIndex);
+        return nextDelay(zeroBasedRetryIndex, baseDelaySeconds);
+    }
+
+    /** Full-jitter sample with an explicit per-job base delay. */
+    public Duration nextDelay(int zeroBasedRetryIndex, long baseDelay) {
+        long bound = boundSeconds(zeroBasedRetryIndex, baseDelay);
         long sampled = bound <= 0 ? 0 : ThreadLocalRandom.current().nextLong(bound + 1);
         return Duration.ofSeconds(sampled);
     }
 
     public LocalDateTime nextAttemptAt(int zeroBasedRetryIndex) {
         return LocalDateTime.now().plus(nextDelay(zeroBasedRetryIndex));
+    }
+
+    public LocalDateTime nextAttemptAt(int zeroBasedRetryIndex, long baseDelay) {
+        return LocalDateTime.now().plus(nextDelay(zeroBasedRetryIndex, baseDelay));
+    }
+
+    public long getBaseDelaySeconds() {
+        return baseDelaySeconds;
     }
 }

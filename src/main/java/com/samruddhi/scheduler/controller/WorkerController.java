@@ -2,6 +2,7 @@ package com.samruddhi.scheduler.controller;
 
 import com.samruddhi.scheduler.dto.ApiResponse;
 import com.samruddhi.scheduler.dto.CreateWorkerRequest;
+import com.samruddhi.scheduler.dto.PaginatedResponse;
 import com.samruddhi.scheduler.dto.WorkerResponse;
 import com.samruddhi.scheduler.service.WorkerService;
 import jakarta.validation.Valid;
@@ -29,32 +30,40 @@ public class WorkerController {
     public ResponseEntity<ApiResponse<WorkerResponse>> registerWorker(
             @Valid @RequestBody CreateWorkerRequest request) {
 
-
+        // Upsert by workerName: 201 on first registration, 200 replay when the
+        // worker already exists (matches the documented idempotent convention).
+        var registration = workerService.registerWorkerDetailed(request);
         ApiResponse<WorkerResponse> response =
                 ApiResponse.<WorkerResponse>builder()
                         .success(true)
-                        .message("Worker registered successfully")
-                        .data(workerService.registerWorker(request))
+                        .message(registration.created()
+                                ? "Worker registered successfully"
+                                : "Worker already registered")
+                        .data(registration.response())
                         .timestamp(LocalDateTime.now())
                         .build();
 
 
         return ResponseEntity
-                .status(HttpStatus.CREATED)
+                .status(registration.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(response);
     }
 
 
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<WorkerResponse>>> getAllWorkers() {
+    public ResponseEntity<ApiResponse<PaginatedResponse<WorkerResponse>>> listWorkers(
+            @RequestParam(required = false) com.samruddhi.scheduler.entity.WorkerStatus status,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
 
 
-        ApiResponse<List<WorkerResponse>> response =
-                ApiResponse.<List<WorkerResponse>>builder()
+        ApiResponse<PaginatedResponse<WorkerResponse>> response =
+                ApiResponse.<PaginatedResponse<WorkerResponse>>builder()
                         .success(true)
                         .message("Workers fetched successfully")
-                        .data(workerService.getAllWorkers())
+                        .data(workerService.listWorkers(status, search, page, size))
                         .timestamp(LocalDateTime.now())
                         .build();
 

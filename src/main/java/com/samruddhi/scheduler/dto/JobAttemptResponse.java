@@ -5,7 +5,6 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -15,7 +14,8 @@ public class JobAttemptResponse {
     private Long runId;
     private Integer attemptNumber;
     private Long workerId;
-    private UUID leaseToken;
+    // NOTE: no leaseToken — fencing tokens authenticate dispatch-time claims
+    // and must never be served back through history APIs (matches openapi.yaml).
     private AttemptStatus status;
     private String output;
     private String error;

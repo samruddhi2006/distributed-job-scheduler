@@ -38,8 +38,12 @@ public class DatabaseJobExecutor implements JobExecutor {
         int timeoutSeconds = job.getTimeoutSeconds() != null ? job.getTimeoutSeconds() : 30;
         log.info("Database executor running read-only query (timeout {}s)", timeoutSeconds);
         try {
-            jdbcTemplate.setQueryTimeout(timeoutSeconds);
-            List<java.util.Map<String, Object>> rows = jdbcTemplate.queryForList(limitRows(sql));
+            // Per-execution template: JdbcTemplate.setQueryTimeout mutates the
+            // shared singleton, so concurrent jobs would race each other's
+            // timeouts. A fresh template per call isolates the setting.
+            JdbcTemplate isolated = new JdbcTemplate(jdbcTemplate.getDataSource());
+            isolated.setQueryTimeout(timeoutSeconds);
+            List<java.util.Map<String, Object>> rows = isolated.queryForList(limitRows(sql));
             StringBuilder sb = new StringBuilder("rows=").append(rows.size()).append("\n");
             for (var row : rows) {
                 sb.append(row).append("\n");
@@ -55,24 +59,40 @@ public class DatabaseJobExecutor implements JobExecutor {
 
     void validateReadOnly(String sql) {
         String normalized = sql.strip().toUpperCase(Locale.ROOT);
+        // Single statement only: stacked queries (including data-modifying
+        // CTEs smuggled behind a WITH prefix) are the classic blacklist
+        // bypass, so reject statement separators outright.
+        String body = normalized.endsWith(";")
+                ? normalized.substring(0, normalized.length() - 1) : normalized;
+        if (body.contains(";")) {
+            throw new WorkerExecutionException("Multi-statement SQL is not allowed");
+        }
         // Strip leading comments/parens for the check.
-        String head = normalized.replaceAll("^(\\s|\\([^)]*\\)|/\\*.*?\\*/|--[^\\n]*\\n)+", "");
+        String head = body.replaceAll("^(\\s|\\([^)]*\\)|/\\*.*?\\*/|--[^\\n]*\\n)+", "");
         boolean allowed = head.startsWith("SELECT") || head.startsWith("WITH") || head.startsWith("EXPLAIN");
         if (!allowed) {
             throw new WorkerExecutionException("Only read-only SELECT/WITH/EXPLAIN queries allowed");
         }
-        // Defense-in-depth: reject stacked destructive statements even inside CTE text.
-        for (String keyword : List.of("INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "TRUNCATE", "GRANT", "REVOKE", "COPY", "CALL")) {
-            if (normalized.matches("(?s).*\\b" + keyword + "\\b.*") && !head.startsWith("WITH")) {
+        // Defense-in-depth (string check only — the real control is a
+        // read-only DB role): reject data-modifying keywords ANYWHERE,
+        // including inside WITH bodies where PostgreSQL allows
+        // data-modifying CTEs (WITH x AS (DELETE ...) SELECT). This
+        // over-blocks exotic but legitimate queries containing those words;
+        // that is the safe direction for a keyword filter.
+        for (String keyword : List.of("INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "TRUNCATE",
+                "GRANT", "REVOKE", "COPY", "CALL", "MERGE", "VACUUM", "FOR UPDATE")) {
+            if (body.matches("(?s).*\\b" + keyword + "\\b.*")) {
                 throw new WorkerExecutionException("Disallowed keyword in read-only query: " + keyword);
             }
         }
     }
 
     private String limitRows(String sql) {
-        String upper = sql.toUpperCase(Locale.ROOT);
-        if (upper.contains("LIMIT")) return sql;
-        return sql + " LIMIT " + MAX_ROWS;
+        if (sql.toUpperCase(Locale.ROOT).matches("(?s).*\\bLIMIT\\b.*")) return sql;
+        String trimmed = sql.strip();
+        boolean trailingSemi = trimmed.endsWith(";");
+        String core = trailingSemi ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
+        return core + " LIMIT " + MAX_ROWS + (trailingSemi ? ";" : "");
     }
 
     private String truncate(String s) {

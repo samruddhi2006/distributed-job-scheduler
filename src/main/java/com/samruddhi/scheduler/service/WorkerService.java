@@ -43,8 +43,14 @@ public class WorkerService {
     public WorkerResponse registerWorker(
             CreateWorkerRequest request
     ) {
+        return registerWorkerDetailed(request).response();
+    }
 
+    /** Upsert with creation flag so the API can return 201 vs 200 honestly. */
+    @Transactional
+    public Registration registerWorkerDetailed(CreateWorkerRequest request) {
 
+        boolean created = workerRepository.findByWorkerName(request.getWorkerName()).isEmpty();
         Worker worker =
                 workerRepository.findByWorkerName(
                                 request.getWorkerName()
@@ -91,17 +97,22 @@ public class WorkerService {
                 workerRepository.save(worker);
 
 
-        audit.audit("worker.register", "worker=" + savedWorker.getWorkerName()
-                + " " + savedWorker.getHost() + ":" + savedWorker.getPort());
+        audit.audit("worker.register", "worker", savedWorker.getId(),
+                savedWorker.getWorkerName() + " " + savedWorker.getHost() + ":" + savedWorker.getPort());
 
-        return mapToResponse(savedWorker);
+        return new Registration(mapToResponse(savedWorker), created);
 
     }
+
+    public record Registration(WorkerResponse response, boolean created) {}
 
     /**
      * Update worker heartbeat.
      *
-     * Called periodically by worker nodes.
+     * Called periodically by worker nodes. Revives ACTIVE/INACTIVE workers but
+     * never an explicitly deregistered (OFFLINE) worker: resurrection after an
+     * administrative deregister must be a deliberate re-register, not a stale
+     * process still emitting heartbeats.
      */
     @Transactional
     public WorkerResponse updateHeartbeat(
@@ -117,6 +128,10 @@ public class WorkerService {
                                                 + workerId
                                 )
                         );
+
+        if (worker.getStatus() == WorkerStatus.OFFLINE) {
+            return mapToResponse(worker);
+        }
 
 
         worker.setLastHeartbeat(
@@ -138,15 +153,31 @@ public class WorkerService {
     }
 
     /**
-     * Return all registered workers.
+     * Server-paginated worker listing (stable id order). The fleet is small,
+     * but the contract is uniformly paged so the UI never assumes bounded
+     * tables. Active-only selection still uses {@link #getActiveWorkers()}.
      */
-    public List<WorkerResponse> getAllWorkers() {
-
-        return workerRepository.findAll()
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
-
+    public com.samruddhi.scheduler.dto.PaginatedResponse<WorkerResponse> listWorkers(
+            WorkerStatus status, String search, int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("page must be >= 0");
+        if (size < 1 || size > 100) throw new IllegalArgumentException("size must be 1..100");
+        String needle = search == null || search.isBlank() ? null : search.strip().toLowerCase();
+        org.springframework.data.jpa.domain.Specification<Worker> spec = (root, query, cb) -> {
+            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            if (status != null) predicates.add(cb.equal(root.get("status"), status));
+            if (needle != null) predicates.add(
+                    cb.like(cb.lower(root.get("workerName")), "%" + needle.replace("%", "\\%") + "%"));
+            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
+        var result = workerRepository.findAll(spec,
+                org.springframework.data.domain.PageRequest.of(page, size,
+                        org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.ASC, "id")));
+        return com.samruddhi.scheduler.dto.PaginatedResponse.<WorkerResponse>builder()
+                .items(result.getContent().stream().map(this::mapToResponse).toList())
+                .page(page).size(size)
+                .totalElements(result.getTotalElements()).totalPages(result.getTotalPages())
+                .build();
     }
 
     /**
@@ -158,16 +189,6 @@ public class WorkerService {
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
-
-    }
-
-    /**
-     * Internal use only.
-     * Returns active worker entities for job dispatching.
-     */
-    public List<Worker> getActiveWorkerEntities() {
-
-        return workerRepository.findByStatus(WorkerStatus.ACTIVE);
 
     }
 
@@ -216,7 +237,7 @@ public class WorkerService {
         Worker worker = workerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Worker not found with id " + id));
         worker.setStatus(WorkerStatus.OFFLINE);
-        audit.audit("worker.deregister", "worker=" + worker.getWorkerName());
+        audit.audit("worker.deregister", "worker", worker.getId(), worker.getWorkerName());
         return mapToResponse(workerRepository.save(worker));
     }
 

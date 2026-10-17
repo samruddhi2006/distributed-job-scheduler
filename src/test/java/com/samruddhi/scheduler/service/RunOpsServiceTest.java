@@ -65,7 +65,7 @@ class RunOpsServiceTest {
         assertTrue(result.created());
         assertEquals(RunStatus.QUEUED, result.run().getStatus());
         assertEquals("manual:test-uuid", result.run().getOccurrenceKey());
-        verify(audit).audit(eq("tester"), eq("run.trigger"), anyString());
+        verify(audit).audit(eq("tester"), eq("run.trigger"), eq("run"), eq(1L), anyString());
     }
 
     @Test
@@ -201,11 +201,25 @@ class RunOpsServiceTest {
     @Test
     void searchReturnsPage() {
         JobRun r = run(RunStatus.QUEUED, 0);
-        when(runRepository.search(any(), any(), any(), any(), any(), any(Pageable.class)))
+        when(runRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class),
+                any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(r)));
         when(attemptRepository.findByRunIdOrderByAttemptNumberAsc(1L)).thenReturn(List.of());
         var page = ops.searchRuns(RunStatus.QUEUED, null, null, null, null, 0, 20);
         assertEquals(1, page.getTotalElements());
         assertEquals(1, page.getItems().size());
+    }
+
+    @Test
+    void attemptSearchReturnsPage() {
+        com.samruddhi.scheduler.entity.JobAttempt a =
+                com.samruddhi.scheduler.entity.JobAttempt.builder().id(5L).attemptNumber(1)
+                        .status(com.samruddhi.scheduler.entity.AttemptStatus.SUCCEEDED).build();
+        when(attemptRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class),
+                any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(a)));
+        var page = ops.searchAttempts(null, null, null, null, null, 0, 20);
+        assertEquals(1, page.getTotalElements());
+        assertEquals(Long.valueOf(5L), page.getItems().get(0).getId());
     }
 }

@@ -27,4 +27,6 @@ public class JobResponse {
     private Integer timeoutSeconds;
     private Integer maxRetries;
     private Integer retryDelaySeconds;
+    /** Optimistic-locking version: echo back on PUT to detect concurrent edits. */
+    private Long version;
 }

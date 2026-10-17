@@ -36,3 +36,30 @@
   worker pre-checks and the reconciler converge to `CANCELLED`; in-flight side
   effects may still complete and are recorded, never hidden.
 - Terminal states (`SUCCEEDED/FAILED/CANCELLED`) are immutable to late acks.
+
+## Delivery guarantees (at-least-once effects, exactly-once claims)
+- Claim ownership is exclusive: at most one valid lease per run (I2), enforced
+  by row-locked compare-and-set plus fencing — duplicate *claims* are prevented.
+- External side effects are at-least-once: ambiguous outcomes (timeouts, crashes
+  after side effects) are retried, so non-idempotent handlers may execute more
+  than once. HTTP executors propagate `Idempotency-Key`; anything else must be
+  idempotent by handler design. Exactly-once execution is NOT claimed.
+- Lease renewal is wired (Phase 4): the worker renews its token-gated lease every
+  ~20 s while an attempt executes, so healthy long executions are never reclaimed
+  mid-flight (proven live on a 75 s execution against the 60 s lease). Renewal
+  extends only the current holder's lease; a `false` result flags the session
+  superseded and the execution reports failure instead of doing orphaned work.
+  If the worker dies, renewals stop with it and the reconciler still recovers.
+- Executor timeouts bound every execution path (API honors per-job
+  `timeoutSeconds`; script/DB enforce it; scheduler→worker dispatch waits
+  job-timeout + 30 s, floor 60 s). A timeout still yields at-least-once
+  duplicates on retry — renewal removes the *lease-expiry* duplicate source,
+  not the ambiguity source.
+
+## Multi-scheduler assumptions
+- Pollers (`jobPoll`, `retryPoll`, reconciler, health monitor) are serialized
+  across instances by ShedLock (efficiency); correctness rests on DB constraints
+  (`UNIQUE(job_id, occurrence_key)`, `UNIQUE(run_id, attempt_number)`,
+  row-locked claims) even if two instances ever overlap.
+- Overlap deferral and pause semantics are enforced at dispatch time, so a paused
+  job's queued durable runs wait instead of burning attempts.

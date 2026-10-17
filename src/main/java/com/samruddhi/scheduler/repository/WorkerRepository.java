@@ -10,12 +10,17 @@ import java.util.Optional;
 
 
 @Repository
-public interface WorkerRepository extends JpaRepository<Worker, Long> {
+public interface WorkerRepository extends JpaRepository<Worker, Long>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<Worker> {
 
     Optional<Worker> findByWorkerName(String workerName);
 
     List<Worker> findByStatus(WorkerStatus status);
 
     List<Worker> findByLastHeartbeatBefore(java.time.LocalDateTime time);
+
+    long countByStatus(WorkerStatus status);
+
+
 
 }

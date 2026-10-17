@@ -6,8 +6,8 @@ import com.samruddhi.scheduler.dto.UpdateJobRequest;
 import com.samruddhi.scheduler.service.JobService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
-import java.util.List;
 import com.samruddhi.scheduler.dto.JobResponse;
+import com.samruddhi.scheduler.dto.PaginatedResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import java.time.LocalDateTime;
@@ -66,14 +66,19 @@ public class JobController {
 
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<JobResponse>>> getAllJobs() {
+    public ResponseEntity<ApiResponse<PaginatedResponse<JobResponse>>> listJobs(
+            @RequestParam(required = false) com.samruddhi.scheduler.entity.JobStatus status,
+            @RequestParam(required = false) com.samruddhi.scheduler.entity.JobType type,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
 
 
-        ApiResponse<List<JobResponse>> response =
-                ApiResponse.<List<JobResponse>>builder()
+        ApiResponse<PaginatedResponse<JobResponse>> response =
+                ApiResponse.<PaginatedResponse<JobResponse>>builder()
                         .success(true)
                         .message("Jobs fetched successfully")
-                        .data(jobService.getAllJobs())
+                        .data(jobService.listJobs(status, type, search, page, size))
                         .timestamp(LocalDateTime.now())
                         .build();
 

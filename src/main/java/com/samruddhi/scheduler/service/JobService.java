@@ -2,33 +2,63 @@ package com.samruddhi.scheduler.service;
 
 import com.samruddhi.scheduler.dto.CreateJobRequest;
 import com.samruddhi.scheduler.dto.JobResponse;
+import com.samruddhi.scheduler.dto.PaginatedResponse;
 import com.samruddhi.scheduler.dto.UpdateJobRequest;
 import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.exception.ResourceNotFoundException;
+import com.samruddhi.scheduler.repository.JobExecutionRepository;
 import com.samruddhi.scheduler.repository.JobRepository;
+import com.samruddhi.scheduler.repository.JobRunRepository;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
 public class JobService {
     private final JobRepository jobRepository;
+    private final JobExecutionRepository jobExecutionRepository;
+    private final JobRunRepository jobRunRepository;
     private final AuditService audit;
 
-    public JobService(JobRepository jobRepository, AuditService audit){
+    public JobService(JobRepository jobRepository, JobExecutionRepository jobExecutionRepository,
+                      JobRunRepository jobRunRepository, AuditService audit){
         this.jobRepository = jobRepository;
+        this.jobExecutionRepository = jobExecutionRepository;
+        this.jobRunRepository = jobRunRepository;
         this.audit = audit;
     }
 
-    public List<JobResponse> getAllJobs() {
-
-        return jobRepository.findAll()
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+    /**
+     * Server-paginated job listing (stable id order). Replaces the former
+     * unbounded {@code getAllJobs}: job tables grow without bound and the UI
+     * must never download the whole table to paginate in the browser.
+     */
+    public PaginatedResponse<JobResponse> listJobs(JobStatus status,
+            com.samruddhi.scheduler.entity.JobType type, String search, int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("page must be >= 0");
+        if (size < 1 || size > 100) throw new IllegalArgumentException("size must be 1..100");
+        String needle = search == null || search.isBlank() ? null : search.strip().toLowerCase();
+        org.springframework.data.jpa.domain.Specification<Job> spec = (root, query, cb) -> {
+            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            if (status != null) predicates.add(cb.equal(root.get("status"), status));
+            if (type != null) predicates.add(cb.equal(root.get("type"), type));
+            if (needle != null) predicates.add(
+                    cb.like(cb.lower(root.get("name")), "%" + needle.replace("%", "\\%") + "%"));
+            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
+        var result = jobRepository.findAll(spec,
+                org.springframework.data.domain.PageRequest.of(page, size,
+                        org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.ASC, "id")));
+        return PaginatedResponse.<JobResponse>builder()
+                .items(result.getContent().stream().map(this::mapToResponse).toList())
+                .page(page).size(size)
+                .totalElements(result.getTotalElements()).totalPages(result.getTotalPages())
+                .build();
     }
     public JobResponse getJobById(Long id) {
 
@@ -52,8 +82,16 @@ public class JobService {
                         )
                 );
 
+        // History tables reference jobs without cascade: deleting a job that
+        // has executions or runs would violate FK constraints. Pause instead;
+        // the 409 message says so explicitly.
+        if (jobExecutionRepository.existsByJobId(id) || jobRunRepository.existsByJobId(id)) {
+            throw new IllegalStateException(
+                    "Job " + id + " has execution history and cannot be deleted; pause it instead");
+        }
+
         jobRepository.delete(job);
-        audit.audit("job.delete", "jobId=" + id + " name=" + job.getName());
+        audit.audit("job.delete", "job", id, "name=" + job.getName());
     }
 
     @Transactional
@@ -68,7 +106,7 @@ public class JobService {
 
         job.setStatus(JobStatus.PAUSED);
 
-        audit.audit("job.pause", "jobId=" + id);
+        audit.audit("job.pause", "job", id, null);
         return mapToResponse(jobRepository.save(job));
     }
 
@@ -84,7 +122,7 @@ public class JobService {
 
         job.setStatus(JobStatus.ACTIVE);
 
-        audit.audit("job.resume", "jobId=" + id);
+        audit.audit("job.resume", "job", id, null);
         return mapToResponse(jobRepository.save(job));
     }
 
@@ -92,6 +130,7 @@ public class JobService {
     public JobResponse createJob(CreateJobRequest request) {
 
         validateCron(request.getScheduleExpression());
+        validateTimezone(request.getTimezone());
 
         Job job = Job.builder()
                 .name(request.getName())
@@ -117,7 +156,7 @@ public class JobService {
 
         Job savedJob = jobRepository.save(job);
 
-        audit.audit("job.create", "jobId=" + savedJob.getId() + " name=" + request.getName()
+        audit.audit("job.create", "job", savedJob.getId(), "name=" + request.getName()
                 + " type=" + request.getType());
         return mapToResponse(savedJob);
     }
@@ -126,6 +165,7 @@ public class JobService {
     public JobResponse updateJob(Long id, UpdateJobRequest request) {
 
         validateCron(request.getScheduleExpression());
+        validateTimezone(request.getTimezone());
 
         Job job = jobRepository.findById(id)
                 .orElseThrow(() ->
@@ -133,6 +173,12 @@ public class JobService {
                                 "Job not found with id " + id
                         )
                 );
+
+        if (request.getVersion() != null && !request.getVersion().equals(job.getVersion())) {
+            throw new com.samruddhi.scheduler.exception.ConflictException(
+                    "Job " + id + " was modified by another request (version "
+                            + job.getVersion() + "); reload and retry");
+        }
 
         job.setName(request.getName());
         job.setDescription(request.getDescription());
@@ -162,13 +208,22 @@ public class JobService {
 
         Job updatedJob = jobRepository.save(job);
 
-        audit.audit("job.update", "jobId=" + id + " payloadVersion=" + updatedJob.getPayloadVersion());
+        audit.audit("job.update", "job", id, "payloadVersion=" + updatedJob.getPayloadVersion());
         return mapToResponse(updatedJob);
     }
 
     private void validateCron(String expression) {
         if (expression != null && !CronExpression.isValidExpression(expression)) {
             throw new IllegalArgumentException("Invalid cron scheduleExpression: " + expression);
+        }
+    }
+
+    private void validateTimezone(String timezone) {
+        if (timezone == null || timezone.isBlank()) return;
+        try {
+            ZoneId.of(timezone.strip());
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid timezone: " + timezone);
         }
     }
 
@@ -191,6 +246,7 @@ public class JobService {
                 .timezone(job.getTimezone())
                 .allowOverlap(job.getAllowOverlap())
                 .timeoutSeconds(job.getTimeoutSeconds())
+                .version(job.getVersion())
                 .build();
     }
 }

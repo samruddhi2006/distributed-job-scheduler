@@ -1,8 +1,10 @@
 package com.samruddhi.scheduler.service;
 
 import com.samruddhi.scheduler.dto.JobAttemptResponse;
+import com.samruddhi.scheduler.dto.JobAttemptSummary;
 import com.samruddhi.scheduler.dto.JobRunResponse;
 import com.samruddhi.scheduler.dto.PaginatedResponse;
+import com.samruddhi.scheduler.entity.AttemptStatus;
 import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.entity.JobAttempt;
 import com.samruddhi.scheduler.entity.JobRun;
@@ -83,7 +85,7 @@ public class RunOpsService {
                     .runPayload(payloadOverride)
                     .build();
             JobRun saved = runRepository.saveAndFlush(run);
-            audit.audit(actor, "run.trigger", "jobId=" + jobId + " runId=" + saved.getId());
+            audit.audit(actor, "run.trigger", "run", saved.getId(), "jobId=" + jobId);
             return new Triggered(saved, true);
         } catch (DataIntegrityViolationException e) {
             // Lost idempotency race: return the winner's run.
@@ -128,7 +130,7 @@ public class RunOpsService {
         run.setOwnerWorker(null);
         run.setCancelRequested(false);
         JobRun saved = runRepository.save(run);
-        audit.audit(actor, "run.retry", "runId=" + runId);
+        audit.audit(actor, "run.retry", "run", runId, null);
         return saved;
     }
 
@@ -145,6 +147,7 @@ public class RunOpsService {
                 || run.getStatus() == RunStatus.CANCELLED) {
             throw new IllegalStateException("Run " + runId + " is already terminal (" + run.getStatus() + ")");
         }
+        RunStatus from = run.getStatus();
         boolean mayContinue = false;
         if (run.getStatus() == RunStatus.RUNNING) {
             run.setCancelRequested(true);
@@ -154,7 +157,7 @@ public class RunOpsService {
             run.setNextAttemptAt(null);
         }
         JobRun saved = runRepository.save(run);
-        audit.audit(actor, "run.cancel", "runId=" + runId + " from=" + run.getStatus());
+        audit.audit(actor, "run.cancel", "run", runId, "from=" + from);
         return new Canceled(saved, mayContinue);
     }
 
@@ -172,10 +175,70 @@ public class RunOpsService {
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw new IllegalArgumentException("size must be 1.." + MAX_PAGE_SIZE);
         }
-        Page<JobRun> result = runRepository.search(status, jobId, workerId, from, to,
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+        // Specifications, not `(:x is null or …)` JPQL: PostgreSQL cannot infer
+        // the bind type of a null enum parameter (SQLState 42P18), so optional
+        // filters are added as predicates only when present — never bound null.
+        org.springframework.data.jpa.domain.Specification<JobRun> spec = (root, query, cb) -> {
+            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            if (status != null) predicates.add(cb.equal(root.get("status"), status));
+            if (jobId != null) predicates.add(cb.equal(root.get("job").get("id"), jobId));
+            if (workerId != null) predicates.add(cb.equal(root.get("ownerWorker").get("id"), workerId));
+            if (from != null) predicates.add(
+                    cb.greaterThanOrEqualTo(root.get("createdAt").as(LocalDateTime.class), from));
+            if (to != null) predicates.add(
+                    cb.lessThanOrEqualTo(root.get("createdAt").as(LocalDateTime.class), to));
+            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
+        Page<JobRun> result = runRepository.findAll(spec,
+                PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         List<JobRunResponse> items = result.getContent().stream().map(this::toResponse).toList();
         return PaginatedResponse.<JobRunResponse>builder()
+                .items(items).page(page).size(size)
+                .totalElements(result.getTotalElements()).totalPages(result.getTotalPages())
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public PaginatedResponse<JobAttemptSummary> searchAttempts(AttemptStatus status, Long jobId, Long workerId,
+                                                               LocalDateTime from, LocalDateTime to,
+                                                               int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("page must be >= 0");
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("size must be 1.." + MAX_PAGE_SIZE);
+        }
+        // Null-safe specifications (see searchRuns): the time range applies to
+        // completion time; in-flight attempts (no end yet) always match.
+        org.springframework.data.jpa.domain.Specification<JobAttempt> attemptSpec = (root, query, cb) -> {
+            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            if (status != null) predicates.add(cb.equal(root.get("status"), status));
+            if (jobId != null) predicates.add(cb.equal(root.get("run").get("job").get("id"), jobId));
+            if (workerId != null) predicates.add(cb.equal(root.get("worker").get("id"), workerId));
+            var endedAt = root.get("endedAt").as(LocalDateTime.class);
+            if (from != null) predicates.add(cb.or(cb.isNull(endedAt), cb.greaterThanOrEqualTo(endedAt, from)));
+            if (to != null) predicates.add(cb.or(cb.isNull(endedAt), cb.lessThanOrEqualTo(endedAt, to)));
+            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
+        Page<JobAttempt> result = attemptRepository.findAll(attemptSpec,
+                PageRequest.of(page, size, Sort.by(Sort.Order.desc("endedAt"), Sort.Order.desc("id"))));
+        List<JobAttemptSummary> items = result.getContent().stream().map(a -> {
+            Long durationMs = null;
+            if (a.getStartedAt() != null && a.getEndedAt() != null && !a.getEndedAt().isBefore(a.getStartedAt())) {
+                durationMs = java.time.Duration.between(a.getStartedAt(), a.getEndedAt()).toMillis();
+            }
+            return JobAttemptSummary.builder()
+                    .id(a.getId())
+                    .runId(a.getRun() != null ? a.getRun().getId() : null)
+                    .jobId(a.getRun() != null && a.getRun().getJob() != null
+                            ? a.getRun().getJob().getId() : null)
+                    .attemptNumber(a.getAttemptNumber())
+                    .workerId(a.getWorker() != null ? a.getWorker().getId() : null)
+                    .status(a.getStatus())
+                    .startedAt(a.getStartedAt())
+                    .endedAt(a.getEndedAt())
+                    .durationMs(durationMs)
+                    .build();
+        }).toList();
+        return PaginatedResponse.<JobAttemptSummary>builder()
                 .items(items).page(page).size(size)
                 .totalElements(result.getTotalElements()).totalPages(result.getTotalPages())
                 .build();
@@ -188,6 +251,12 @@ public class RunOpsService {
                 .map(this::toAttemptResponse).toList();
     }
 
+    /**
+     * Builds the API response. Read-only transactional so lazy associations
+     * ({@code job}, {@code ownerWorker}) resolve safely instead of relying on
+     * identifier-only proxy access from detached entities.
+     */
+    @Transactional(readOnly = true)
     public JobRunResponse toResponse(JobRun run) {
         List<JobAttempt> attempts = attemptRepository.findByRunIdOrderByAttemptNumberAsc(run.getId());
         String failureReason = attempts.stream()
@@ -225,7 +294,6 @@ public class RunOpsService {
                 .runId(attempt.getRun() != null ? attempt.getRun().getId() : null)
                 .attemptNumber(attempt.getAttemptNumber())
                 .workerId(attempt.getWorker() != null ? attempt.getWorker().getId() : null)
-                .leaseToken(attempt.getLeaseToken())
                 .status(attempt.getStatus())
                 .output(attempt.getOutput())
                 .error(attempt.getError())

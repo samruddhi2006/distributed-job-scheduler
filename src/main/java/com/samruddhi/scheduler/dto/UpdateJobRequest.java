@@ -25,8 +25,10 @@ public class UpdateJobRequest {
     @NotNull
     private JobStatus status;
 
+    @Min(0)
     private Integer maxRetries;
 
+    @Min(0)
     private Integer retryDelaySeconds;
 
     @Size(max = 262144, message = "payload must be <= 256KB")
@@ -37,4 +39,11 @@ public class UpdateJobRequest {
 
     @Min(1)
     private Integer timeoutSeconds;
+
+    /**
+     * Optional optimistic-locking version from a prior GET. When present and
+     * stale, the update is rejected with 409 instead of silently overwriting
+     * another operator's change. Omit to force-write (e.g. automation).
+     */
+    private Long version;
 }

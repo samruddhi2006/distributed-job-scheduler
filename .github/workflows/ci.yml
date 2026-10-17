@@ -6,6 +6,33 @@ on:
   pull_request:
 
 jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
   verify:
     runs-on: ubuntu-latest
     steps:
@@ -19,19 +46,39 @@ jobs:
           cache: maven
 
       - name: Unit tests
-        run: mvn -B test -Dtest='RetryServiceTest,WorkerSelectionServiceTest,CronValidationTest,ApiJobExecutorTest,ExecutorGuardTest,RetryPolicyTest,LeaseClaimServiceTest,OccurrenceKeyGeneratorTest,DueRunDispatcherTest,SchedulingServiceTest,RunOpsServiceTest,RedactionUtilTest' -DfailIfNoTests=false
+        # Runs every non-gated test class; integration tests self-skip unless
+        # -Dci.it=true (see the Integration tests step), so no list to maintain.
+        run: mvn -B test
 
       - name: Integration tests (Testcontainers, needs Docker)
         run: mvn -B verify -Dci.it=true
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
 
-      - name: Compose smoke (scheduler + 2 workers)
+      - name: Compose smoke (scheduler + 2 workers + frontend)
         run: |
           cp -n .env.example .env || true
-          docker compose up -d --build postgres scheduler worker-1 worker-2
+          docker compose up -d --build postgres scheduler worker-1 worker-2 frontend
           for i in $(seq 1 24); do
             curl -sf http://localhost:8080/actuator/health && break || sleep 5
           done
           curl -sf http://localhost:8080/actuator/health
-          docker compose down -v
+          curl -sf http://localhost:3000/ | grep -qi "job scheduler"
+
+      - name: Set up Node 24 (for browser E2E)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Browser E2E (login → create → trigger → inspect; signup/roles/logout)
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+        working-directory: frontend
+
+      - name: Tear down compose
+        if: always()
+        run: docker compose down -v

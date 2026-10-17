@@ -10,7 +10,9 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_PASS:-admin}
     ports:
-      - "5432:5432"
+      # Host port override for machines where 5432 is occupied by a native
+      # PostgreSQL service: set DJS_PG_HOST_PORT (e.g. 55432) in .env.
+      - "127.0.0.1:${DJS_PG_HOST_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -32,9 +34,10 @@ services:
       APP_ADMIN_USER: ${APP_ADMIN_USER:-admin}
       APP_ADMIN_PASS: ${APP_ADMIN_PASS:-admin123}
       WORKER_TOKEN: ${WORKER_TOKEN:-change-me-worker-token}
-      DISPATCH_MODE: ${DISPATCH_MODE:-legacy}
+      # durable (default) runs the run/attempt engine; legacy exists for rollback.
+      DISPATCH_MODE: ${DISPATCH_MODE:-durable}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
   worker-1:
     build: .
@@ -50,8 +53,11 @@ services:
       WORKER_HOST: worker-1
       WORKER_PORT: 8081
       WORKER_TOKEN: ${WORKER_TOKEN:-change-me-worker-token}
+      # In-cluster scheduler hostname resolves to a private IP: explicitly
+      # trusted here (resolution-based egress policy would otherwise block it).
+      WORKER_HTTP_ALLOWLIST: ${WORKER_HTTP_ALLOWLIST:-scheduler}
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
 
   worker-2:
     build: .
@@ -67,8 +73,24 @@ services:
       WORKER_HOST: worker-2
       WORKER_PORT: 8081
       WORKER_TOKEN: ${WORKER_TOKEN:-change-me-worker-token}
+      # In-cluster scheduler hostname resolves to a private IP: explicitly
+      # trusted here (resolution-based egress policy would otherwise block it).
+      WORKER_HTTP_ALLOWLIST: ${WORKER_HTTP_ALLOWLIST:-scheduler}
     ports:
-      - "8082:8081"
+      - "127.0.0.1:8082:8081"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - scheduler
+    ports:
+      - "127.0.0.1:3000:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
 
 volumes:
   pgdata:
