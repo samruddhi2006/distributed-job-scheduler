@@ -114,6 +114,8 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/actuator/health", "/actuator/info", "/error").permitAll()
+                        // Metrics/prometheus expose operational internals: admin only.
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers(org.springframework.http.HttpMethod.POST,
                                 "/auth/signup", "/auth/login").permitAll()
                         .requestMatchers("/auth/me", "/auth/logout", "/auth/change-password").authenticated()

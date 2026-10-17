@@ -26,7 +26,7 @@ export default function Monitoring() {
   const s = q.data
   const alerts: string[] = []
   if (s.oldestDueAgeSeconds > 900) alerts.push(`Queue is stalling: oldest due run waits ${s.oldestDueAgeSeconds}s.`)
-  if (s.maxHeartbeatAgeSeconds > 270) alerts.push(`A worker heartbeat is ${s.maxHeartbeatAgeSeconds}s old — likely down.`)
+  if (s.maxHeartbeatAgeSeconds > 90) alerts.push(`A worker heartbeat is ${s.maxHeartbeatAgeSeconds}s old — likely down.`)
   if (s.workersActive === 0) alerts.push('No workers are active — queued runs cannot dispatch.')
   if (s.dispatchMode !== 'durable') alerts.push(`Execution engine is "${s.dispatchMode}" (durable is the designed default).`)
 
@@ -53,7 +53,7 @@ export default function Monitoring() {
         <div className={`stat ${s.oldestDueAgeSeconds > 900 ? 'warn' : ''}`}><div className="v">{s.queuedRuns}</div><div className="k">Queue depth</div><div className="sub">oldest wait {s.oldestDueAgeSeconds}s</div></div>
         <div className="stat"><div className="v">{s.runningRuns}</div><div className="k">Running (leases held)</div><div className="sub">fenced by owner worker</div></div>
         <div className={`stat ${s.workersActive > 0 ? 'ok' : 'bad'}`}><div className="v">{s.workersActive}</div><div className="k">Workers active</div><div className="sub">{s.workersInactive} inactive · {s.workersOffline} offline</div></div>
-        <div className={`stat ${s.maxHeartbeatAgeSeconds > 270 ? 'bad' : 'ok'}`}><div className="v">{s.maxHeartbeatAgeSeconds}s</div><div className="k">Max heartbeat age</div><div className="sub">stalest signal</div></div>
+        <div className={`stat ${s.maxHeartbeatAgeSeconds > 90 ? 'bad' : 'ok'}`}><div className="v">{s.maxHeartbeatAgeSeconds}s</div><div className="k">Max heartbeat age</div><div className="sub">stalest signal</div></div>
         <div className="stat"><div className="v">{s.jobsTotal}</div><div className="k">Jobs tracked</div><div className="sub">{s.jobsByStatus.ACTIVE ?? 0} active</div></div>
       </div>
       <div className="split even">

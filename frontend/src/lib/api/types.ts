@@ -45,7 +45,6 @@ export interface Job {
   timeoutSeconds?: number
   timezone?: string | null
   allowOverlap?: boolean
-  priority?: number
   payload?: string | null
   /** Optimistic-locking version: echoed back on update to catch concurrent edits. */
   version?: number | null

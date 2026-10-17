@@ -100,19 +100,3 @@ export function TrendChart({ points, height = 150 }: { points: TrendPoint[]; hei
     </svg>
   )
 }
-
-// Reference line + bars for queue depth / heartbeat age style metrics.
-export function MiniTrend({ points, color = 'var(--brand)', height = 40 }: {
-  points: number[]; color?: string; height?: number
-}) {
-  const max = Math.max(1, ...points)
-  const w = 100 / Math.max(1, points.length)
-  return (
-    <svg className="chart" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" height={height} role="img" aria-label={`trend, peak ${max}`}>
-      {points.map((v, i) => {
-        const h = (v / max) * (height - 4)
-        return <rect key={i} x={i * w} y={height - h} width={w - 1} height={Math.max(0, h)} rx={1} style={{ fill: color }} />
-      })}
-    </svg>
-  )
-}

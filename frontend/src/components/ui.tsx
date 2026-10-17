@@ -121,21 +121,6 @@ export function ConfirmDialog({ title, body, confirmLabel, danger, busy, onConfi
   )
 }
 
-export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
-  return (
-    <button
-      className="btn sm ghost"
-      title={value}
-      onClick={(e) => {
-        e.stopPropagation()
-        void navigator.clipboard?.writeText(value).catch(() => undefined)
-      }}
-    >
-      {label}
-    </button>
-  )
-}
-
 export function CodeBlock({ code, lang = 'text' }: { code?: string | null; lang?: string }) {
   if (!code) return <span className="muted">—</span>
   // textContent only: never render execution output as HTML.
@@ -161,21 +146,6 @@ export function Ticker({ items }: { items: string[] }) {
   return (
     <div className="ticker" role="status" aria-live="polite">
       <span>{items.map((t) => `⚠ ${t}`).join('  ///  ')}  ///  </span>
-    </div>
-  )
-}
-
-// ── sparkline: status mix as CSS bars (bad-heavy mixes read instantly) ──
-export function Sparkline({ ok, bad, warn }: { ok: number; bad: number; warn: number }) {
-  const total = Math.max(1, ok + bad + warn)
-  const cells: Array<'ok' | 'bad' | 'warn'> = [
-    ...Array(Math.round((ok / total) * 24)).fill('ok' as const),
-    ...Array(Math.round((warn / total) * 24)).fill('warn' as const),
-    ...Array(Math.round((bad / total) * 24)).fill('bad' as const),
-  ]
-  return (
-    <div className="spark" role="img" aria-label={`${ok} ok, ${warn} pending, ${bad} failed`}>
-      {cells.map((c, i) => <span key={i} className={c} style={{ height: `${30 + ((i * 37) % 70)}%` }} />)}
     </div>
   )
 }

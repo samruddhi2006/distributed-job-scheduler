@@ -9,7 +9,7 @@ import { usePrefs } from '../lib/prefs'
 import { Badge, CodeBlock, ConfirmDialog, ErrorState, Loading, useToast } from '../components/ui'
 import { PageHeader } from '../components/layout'
 import { CancelIcon, PlayIcon, RetryIcon } from '../components/icons'
-import { fmtDuration, fmtTime } from '../lib/format'
+import { fmtDuration, fmtTime, parseServerTime } from '../lib/format'
 
 type StepState = 'done' | 'current' | 'failed' | 'pending'
 
@@ -35,7 +35,7 @@ function steps(status: RunStatus): Array<{ label: string; state: StepState }> {
 
 function attemptDuration(started?: string | null, ended?: string | null): number | null {
   if (!started || !ended) return null
-  const ms = new Date(ended).getTime() - new Date(started).getTime()
+  const ms = parseServerTime(ended) - parseServerTime(started)
   return Number.isNaN(ms) ? null : ms
 }
 

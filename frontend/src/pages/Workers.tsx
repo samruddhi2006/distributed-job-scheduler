@@ -65,7 +65,7 @@ export default function Workers() {
                     <td><Badge value={w.status} /></td>
                     <td>{fmtRelative(w.lastHeartbeat)}</td>
                     <td>{w.status === 'ACTIVE' && health === 'stale'
-                      ? <span className="health-tag stale">⚠ stale — skipped by dispatch</span>
+                      ? <span className="health-tag stale">⚠ stale — not claiming new leases</span>
                       : <span className={`health-tag ${health}`}>● {health}</span>}</td>
                     <td>
                       <Link className="btn sm" to={`/workers/${w.id}`}>View</Link>{' '}

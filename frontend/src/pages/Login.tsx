@@ -37,7 +37,7 @@ export default function Login() {
     <div className="login-wrap">
       <div className="card">
         <h1>◈ FlowOps</h1>
-        <p className="muted">Sign in to the distributed job scheduler console.</p>
+        <p className="muted">Sign in to FlowOps, the distributed job scheduler console.</p>
         {sessionExpired && <p role="alert" className="field-error">Session expired — please sign in again.</p>}
         <form onSubmit={submit}>
           <label className="field">
@@ -58,7 +58,7 @@ export default function Login() {
           {error && <p role="alert" className="field-error">{error}</p>}
           <p><button className="btn primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button></p>
         </form>
-        <p className="muted">No account? <Link to="/signup">Create one</Link> — new accounts start as operators.</p>
+        <p className="muted">No account? <Link to="/signup">Create one</Link> — new accounts start as operators; the first-ever account becomes an admin.</p>
       </div>
     </div>
   )

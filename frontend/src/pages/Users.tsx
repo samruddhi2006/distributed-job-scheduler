@@ -10,8 +10,8 @@ import { fmtRelative, fmtTime } from '../lib/format'
 import { errorMessage } from '../lib/api/client'
 
 // Admin user administration. The backend is the source of truth (ADMIN-only
-// route, self-lockout guards); this page mirrors that for operators who are
-// promoted mid-session.
+// route, self-lockout guards); this page mirrors that contract for the admins
+// who use it — operators never reach it.
 export default function Users() {
   const { username: me } = useAuth()
   const { pageSize } = usePrefs()

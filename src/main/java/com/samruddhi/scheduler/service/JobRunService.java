@@ -191,6 +191,19 @@ public class JobRunService {
                 .getContent();
     }
 
+    /**
+     * Orphaned QUEUED runs (no {@code nextAttemptAt}), oldest-first. Only the
+     * durable path calls this: a null deadline is the legacy "consumed" marker,
+     * so in durable mode these rows would otherwise sit QUEUED forever.
+     */
+    @Transactional(readOnly = true)
+    public List<JobRun> orphanedQueued(int limit) {
+        return runRepository.findByStatusAndNextAttemptAtIsNull(
+                RunStatus.QUEUED,
+                PageRequest.of(0, Math.max(1, limit), Sort.by(Sort.Direction.ASC, "id")))
+                .getContent();
+    }
+
     private String truncate(String s) {
         if (s == null) return null;
         return s.length() <= 65536 ? s : s.substring(0, 65536) + "...[truncated]";

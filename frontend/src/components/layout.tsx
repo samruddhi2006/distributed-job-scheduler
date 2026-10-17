@@ -85,7 +85,7 @@ export function AppShell() {
   const ticker: string[] = []
   if (s) {
     if (s.oldestDueAgeSeconds > 900) ticker.push(`queue stall — oldest due run waits ${s.oldestDueAgeSeconds}s`)
-    if (s.maxHeartbeatAgeSeconds > 270) ticker.push(`worker silent — stalest heartbeat ${s.maxHeartbeatAgeSeconds}s`)
+    if (s.maxHeartbeatAgeSeconds > 90) ticker.push(`worker silent — stalest heartbeat ${s.maxHeartbeatAgeSeconds}s`)
     if (s.dispatchMode === 'legacy') ticker.push('dispatch mode LEGACY — run rows are consumed as legacy history')
     if (s.dispatchMode === 'shadow') ticker.push('dispatch mode SHADOW — new path materializes runs but never executes')
   }
@@ -108,7 +108,7 @@ export function AppShell() {
           <span className="brand-mark" aria-hidden>◈</span>
           <span>
             <span className="brand-name">FlowOps</span>
-            <span className="brand-sub" style={{ display: 'block' }}>Job Scheduler</span>
+            <span className="brand-sub" style={{ display: 'block' }}>Operations console</span>
           </span>
         </div>
         <nav aria-label="Main" style={{ overflowY: 'auto', flex: 1 }}>
@@ -131,11 +131,12 @@ export function AppShell() {
           <button className="btn sm ghost menu" onClick={() => setOpen((o) => !o)} aria-label="Toggle navigation">
             <MenuIcon />
           </button>
-          <span className="conn" title="Backend reachable via same-origin /api">
-            <span className="dot" aria-hidden />connected
+          <span className={`conn${alertsQuery.isSuccess ? '' : ' off'}`}
+            title={alertsQuery.isSuccess ? 'Backend reachable via same-origin /api' : 'Backend unreachable — retrying'}>
+            <span className="dot" aria-hidden />{alertsQuery.isSuccess ? 'connected' : 'offline'}
           </span>
           <span className="spacer" />
-          <span className="muted mono" title="Open the command palette">Ctrl K</span>
+          <span className="kbd" title="Open the command palette (Ctrl+K)">Ctrl K</span>
           <span className="avatar-chip">
             <span className="avatar" aria-hidden>{username?.slice(0, 1) ?? '?'}</span>
             <span>{username}</span>

@@ -59,10 +59,18 @@ public class RetryPoller {
     }
 
     @Scheduled(fixedDelayString = "${scheduler.retry-poller-ms:15000}")
-    @SchedulerLock(name = "retryPoll", lockAtMostFor = "50s", lockAtLeastFor = "5s")
+    @SchedulerLock(name = "retryPoll", lockAtMostFor = "50s", lockAtLeastFor = "2s")
     public void poll() {
         try {
-            List<JobRun> due = jobRunService.dueRetries(LocalDateTime.now(), batchSize);
+            List<JobRun> due = new java.util.ArrayList<>(jobRunService.dueRetries(LocalDateTime.now(), batchSize));
+            // Durable mode owns every QUEUED run. A QUEUED row with no deadline
+            // is a pre-cutover artifact (legacy dispatch cleared nextAttemptAt);
+            // recover it here so it is not stuck forever in the Runs list.
+            if ("durable".equals(dispatchMode)) {
+                for (JobRun orphan : jobRunService.orphanedQueued(batchSize)) {
+                    if (!due.contains(orphan)) due.add(orphan);
+                }
+            }
             if (due.isEmpty()) {
                 log.debug("Retry poll: nothing due");
                 return;

@@ -37,7 +37,7 @@ function AdminOnly({ children }: { children: ReactNode }) {
         <h2>Administrators only</h2>
         <p className="muted">
           Your account does not have permission to manage this. Ask an administrator
-          to promote you from the Users page, then reload.
+          to promote you from the Users page, then sign out and back in.
         </p>
       </div>
     )

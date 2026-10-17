@@ -13,7 +13,7 @@ const pages = [
   { label: 'Go: Queued runs', to: '/runs?status=QUEUED' },
   { label: 'Go: Attempts', to: '/attempts' },
   { label: 'Go: Workers', to: '/workers' },
-  { label: 'Go: Legacy executions', to: '/executions' },
+  { label: 'Go: Executions', to: '/executions' },
   { label: 'Go: Monitoring', to: '/monitoring' },
   { label: 'Go: Audit log', to: '/audit' },
   { label: 'Go: Users', to: '/users' },

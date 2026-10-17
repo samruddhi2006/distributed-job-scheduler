@@ -34,6 +34,14 @@ public interface JobRunRepository extends JpaRepository<JobRun, Long>,
      */
     Page<JobRun> findByStatusAndNextAttemptAtBefore(RunStatus status, LocalDateTime time, Pageable pageable);
 
+    /**
+     * QUEUED runs with no deadline. A QUEUED row whose {@code nextAttemptAt} is
+     * null is a cutover artifact: legacy dispatch cleared the deadline as its
+     * "already consumed" marker. In durable mode nothing consumes them, so the
+     * retry poller explicitly recovers them instead of leaving them stuck.
+     */
+    Page<JobRun> findByStatusAndNextAttemptAtIsNull(RunStatus status, Pageable pageable);
+
     boolean existsByJobId(Long jobId);
 
     /**

@@ -5,6 +5,7 @@ import { usePrefs } from '../lib/prefs'
 import { Badge, ErrorState, Loading } from '../components/ui'
 import { PageHeader } from '../components/layout'
 import { Donut, TrendChart } from '../components/charts'
+import { CancelIcon, CheckIcon, ClockIcon, JobsIcon, PlayIcon, WorkersIcon } from '../components/icons'
 import { useAuth } from '../lib/auth'
 import { fmtDuration, fmtRelative, fmtTime } from '../lib/format'
 import type { RunStatus } from '../lib/api/types'
@@ -19,7 +20,7 @@ function hourlyBuckets(hours = 8) {
   const now = new Date()
   const buckets = Array.from({ length: hours }, (_, i) => {
     const d = new Date(now.getTime() - (hours - 1 - i) * 3600_000)
-    return { key: d.toISOString().slice(0, 13), label: `${String(d.getHours()).padStart(2, '0')}:00`, ok: 0, bad: 0, warn: 0 }
+    return { key: d.toISOString().slice(0, 13), label: `${String(d.getUTCHours()).padStart(2, '0')}:00`, ok: 0, bad: 0, warn: 0 }
   })
   const byKey = new Map(buckets.map((b) => [b.key, b]))
   return { buckets, byKey }
@@ -70,7 +71,7 @@ export default function Overview() {
     { label: 'Cancelled', value: r('CANCELLED'), color: RUN_COLOR.CANCELLED },
   ]
   const queueHealthy = s.oldestDueAgeSeconds <= 900
-  const heartbeatsHealthy = s.maxHeartbeatAgeSeconds <= 270 && s.workersActive > 0
+  const heartbeatsHealthy = s.maxHeartbeatAgeSeconds <= 90 && s.workersActive > 0
 
   return (
     <>
@@ -85,21 +86,29 @@ export default function Overview() {
 
       <div className="kpi-grid">
         <div className="stat info">
+          <span className="ico" aria-hidden><JobsIcon /></span>
           <div className="v">{s.jobsByStatus.ACTIVE ?? 0}</div>
           <div className="k">Active jobs</div>
           <div className="sub">{s.jobsTotal} total · {s.jobsByStatus.PAUSED ?? 0} paused</div>
         </div>
-        <div className="stat"><div className="v">{s.runningRuns}</div><div className="k">Running now</div>
+        <div className="stat">
+          <span className="ico" aria-hidden><PlayIcon /></span>
+          <div className="v">{s.runningRuns}</div><div className="k">Running now</div>
           <div className="sub">leases held by workers</div></div>
         <div className={`stat ${queueHealthy ? '' : 'warn'}`}>
+          <span className="ico" aria-hidden><ClockIcon /></span>
           <div className="v">{s.queuedRuns}</div><div className="k">Queued</div>
           <div className="sub">oldest wait {s.oldestDueAgeSeconds}s</div></div>
-        <div className="stat ok"><div className="v">{r('SUCCEEDED')}</div><div className="k">Succeeded</div>
+        <div className="stat ok">
+          <span className="ico" aria-hidden><CheckIcon /></span>
+          <div className="v">{r('SUCCEEDED')}</div><div className="k">Succeeded</div>
           <div className="sub">{successRate == null ? 'no finished runs' : `${successRate}% success rate`}</div></div>
         <div className={`stat ${r('FAILED') > 0 ? 'bad' : ''}`}>
+          <span className="ico" aria-hidden><CancelIcon /></span>
           <div className="v">{r('FAILED')}</div><div className="k">Failed</div>
           <div className="sub">{r('FAILED') > 0 ? 'needs investigation' : 'none'}</div></div>
         <div className={`stat ${heartbeatsHealthy ? 'ok' : 'bad'}`}>
+          <span className="ico" aria-hidden><WorkersIcon /></span>
           <div className="v">{s.workersActive}<span style={{ fontSize: 15, color: 'var(--ink-soft)' }}>/{workers}</span></div>
           <div className="k">Healthy workers</div>
           <div className="sub">stalest heartbeat {s.maxHeartbeatAgeSeconds}s</div></div>
@@ -107,7 +116,7 @@ export default function Overview() {
 
       <div className="split">
         <div className="card">
-          <h3>Execution throughput <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>last 8 hours · {totalRuns} runs tracked</span></h3>
+          <h3>Execution throughput <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>last 8 hours · {totalRuns} runs all-time</span></h3>
           <TrendChart points={buckets} />
           <div className="legend">
             <span><i style={{ background: 'var(--ok)' }} />Succeeded</span>
@@ -123,7 +132,7 @@ export default function Overview() {
 
       <div className="split">
         <div className="card">
-          <h3>Recent executions</h3>
+          <h3>Recent runs</h3>
           {recent.isPending ? <Loading /> : recent.isError ? <ErrorState error={recent.error} /> :
             recent.data.items.length === 0 ? <p className="muted">No runs recorded yet.</p> : (
               <div className="tablewrap"><table className="grid">
@@ -155,17 +164,17 @@ export default function Overview() {
           <div className="metric-row" style={{ marginTop: 10 }}><span>Stalest heartbeat</span>
             <span className="v">
               <span className={`health-tag ${heartbeatsHealthy ? 'fresh' : 'stale'}`}>{s.maxHeartbeatAgeSeconds}s</span>
-              <span className="muted"> / 270s</span>
+              <span className="muted"> / 90s</span>
             </span></div>
           <div className="meter" aria-hidden>
-            <span className={heartbeatsHealthy ? 'ok' : 'bad'} style={{ width: `${Math.min(100, (s.maxHeartbeatAgeSeconds / 270) * 100)}%` }} />
+            <span className={heartbeatsHealthy ? 'ok' : 'bad'} style={{ width: `${Math.min(100, (s.maxHeartbeatAgeSeconds / 90) * 100)}%` }} />
           </div>
           <div className="metric-row" style={{ marginTop: 10 }}><span>Workers active / inactive / offline</span>
             <span className="v">{s.workersActive} / {s.workersInactive} / {s.workersOffline}</span></div>
           <div className="metric-row"><span>Uptime</span>
             <span className="v">{fmtDuration(s.uptimeMillis)}</span></div>
           <p className="muted" style={{ marginBottom: 0 }}>
-            Source: authenticated <span className="mono">GET /monitoring/summary</span> — sanitized aggregates, refreshed {fmtRelative(new Date(s.serverTime).toISOString())}.
+            Source: authenticated <span className="mono">GET /monitoring/summary</span> — sanitized aggregates, refreshed {fmtRelative(s.serverTime)}.
           </p>
         </div>
       </div>

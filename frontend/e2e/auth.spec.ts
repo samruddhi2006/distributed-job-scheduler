@@ -59,8 +59,13 @@ test('signup creates an operator with a restricted console', async ({ page }) =>
   await expect(page).toHaveURL(/\/jobs$/)
   await expect(page.getByRole('link', { name: /new job/i })).toHaveCount(0)
 
-  // Direct navigation to an admin route is fenced in the UI.
-  await page.goto(`${BASE}/users`)
+  // Direct client-side navigation to an admin route is fenced in the UI.
+  // (A hard reload would drop the in-memory session token and bounce to
+  // /login by design, so we change route via the History API instead.)
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/users')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
   await expect(page.getByRole('heading', { name: /administrators only/i })).toBeVisible()
 })
 

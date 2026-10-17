@@ -86,7 +86,7 @@ export default function JobDetail() {
           <dt>Timezone</dt><dd>{j.timezone ?? 'UTC'}</dd>
           <dt>Retries</dt><dd>max {j.maxRetries ?? 0}, base delay {j.retryDelaySeconds ?? 60}s</dd>
           <dt>Overlap</dt><dd>{j.allowOverlap ? 'allowed' : 'forbidden'}</dd>
-          <dt>Timeout</dt><dd>{j.timeoutSeconds ?? 30}s · priority {j.priority ?? 5}</dd>
+          <dt>Timeout</dt><dd>{j.timeoutSeconds ?? 30}s</dd>
           <dt>Payload version</dt><dd>{j.payloadVersion ?? 1}</dd>
           <dt>Last executed</dt><dd>{fmtTime(j.lastExecutedAt)}</dd>
           <dt>Created / updated</dt><dd>{fmtTime(j.createdAt)} / {fmtTime(j.updatedAt)}</dd>

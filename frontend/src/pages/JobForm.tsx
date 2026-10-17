@@ -21,7 +21,6 @@ const schema = z.object({
   maxRetries: z.number().int().min(0).optional(),
   retryDelaySeconds: z.number().int().min(0).optional(),
   timeoutSeconds: z.number().int().min(1).optional(),
-  priority: z.number().int().optional(),
   allowOverlap: z.boolean().optional(),
   payload: z.string().max(262144, 'Payload must be ≤ 256 KB').optional(),
 })
@@ -63,7 +62,6 @@ export default function JobForm({ mode }: { mode: 'new' | 'edit' }) {
         maxRetries: existing.data.maxRetries,
         retryDelaySeconds: existing.data.retryDelaySeconds,
         timeoutSeconds: existing.data.timeoutSeconds,
-        priority: existing.data.priority,
         allowOverlap: existing.data.allowOverlap ?? false,
       })
     }
@@ -94,7 +92,6 @@ export default function JobForm({ mode }: { mode: 'new' | 'edit' }) {
       ...(f.maxRetries !== undefined ? { maxRetries: f.maxRetries } : {}),
       ...(f.retryDelaySeconds !== undefined ? { retryDelaySeconds: f.retryDelaySeconds } : {}),
       ...(f.timeoutSeconds !== undefined ? { timeoutSeconds: f.timeoutSeconds } : {}),
-      ...(f.priority !== undefined ? { priority: f.priority } : {}),
       ...(f.allowOverlap !== undefined ? { allowOverlap: f.allowOverlap } : {}),
       ...(f.payload ? { payload: f.payload } : {}),
     }
@@ -157,9 +154,6 @@ export default function JobForm({ mode }: { mode: 'new' | 'edit' }) {
             <Field label="Retry delay base (seconds)" error={errors.retryDelaySeconds?.message}>
               <input type="number" {...register('retryDelaySeconds', { setValueAs: (v) => v === '' ? undefined : Number(v) })} />
             </Field>
-            <Field label="Priority" error={errors.priority?.message}>
-              <input type="number" {...register('priority', { setValueAs: (v) => v === '' ? undefined : Number(v) })} />
-            </Field>
             <label><input type="checkbox" {...register('allowOverlap')} /> Allow overlapping runs</label>
           </div>
         </div>
@@ -191,7 +185,19 @@ function CronPreview({ cron, timezone }: { cron: string; timezone: string }) {
   return (
     <div>
       <p className="muted">Next 5 fires ({timezone || 'UTC'}):</p>
-      <div className="chips">{times.map((t) => <span key={t} className="chip mono">{t}</span>)}</div>
+      <div className="chips">{times.map((t) => <span key={t} className="chip mono">{fmtInZone(t, timezone)}</span>)}</div>
     </div>
   )
+}
+
+// Occurrences are absolute instants; render them in the job's zone so the
+// preview matches how operators read the schedule (not raw UTC).
+function fmtInZone(iso: string, timezone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone || 'UTC', dateStyle: 'medium', timeStyle: 'short',
+    }).format(new Date(iso))
+  } catch {
+    return iso
+  }
 }

@@ -30,7 +30,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
     return t === 'light' ? 'light' : 'dark'
   })
   const [pageSize, setPageSizeState] = useState<number>(() => read<number>('djs.pageSize', 20))
-  const [refreshMs, setRefreshMsState] = useState<number>(() => read<number>('djs.refreshMs', 15000))
+  const [refreshMs, setRefreshMsState] = useState<number>(() => read<number>('djs.refreshMs', 5000))
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme

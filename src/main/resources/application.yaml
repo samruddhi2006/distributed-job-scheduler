@@ -60,8 +60,11 @@ worker:
     base-dir: ${WORKER_SCRIPTS_BASE_DIR:/tmp/job-scripts}
 
 scheduler:
-  poll-ms: ${SCHEDULER_POLL_MS:15000}
-  retry-poller-ms: ${SCHEDULER_RETRY_POLLER_MS:15000}
+  # Poll cadence. Tuned for responsive near-real-time dispatch: the retry
+  # poller is what picks up manual triggers and due retries, so it runs faster
+  # than the cron evaluation tick.
+  poll-ms: ${SCHEDULER_POLL_MS:10000}
+  retry-poller-ms: ${SCHEDULER_RETRY_POLLER_MS:5000}
   retry-batch-size: 50
   health-monitor-ms: 30000
   reconciler-ms: 30000

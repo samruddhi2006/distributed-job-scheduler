@@ -8,7 +8,7 @@ import { Empty, ErrorState, Loading, Pagination } from '../components/ui'
 import { PageHeader } from '../components/layout'
 import { fmtTime } from '../lib/format'
 
-const resourceTypes = ['', 'job', 'run', 'worker']
+const resourceTypes = ['', 'job', 'run', 'worker', 'user']
 
 // Common actions offered as datalist suggestions; the filter is an exact
 // match against audit_events.action, and the server is the source of truth.
@@ -16,6 +16,8 @@ const knownActions = [
   'job.create', 'job.update', 'job.delete', 'job.pause', 'job.resume',
   'run.trigger', 'run.retry', 'run.cancel',
   'worker.register', 'worker.deregister',
+  'user.signup', 'user.login', 'user.password_change', 'user.role_change',
+  'user.enable', 'user.disable', 'user.seed', 'user.admin_reset',
 ]
 
 function ResourceCell({ event }: { event: AuditEvent }) {
@@ -60,7 +62,7 @@ export default function Audit() {
 
   return (
     <>
-      <PageHeader title="Audit log" sub="Durable trail of administrative mutations: jobs, manual runs and worker administration. Written in the same transaction as the change it records." />
+      <PageHeader title="Audit log" sub="Durable trail of administrative mutations: jobs, manual runs, worker and user administration. Written in the same transaction as the change it records." />
       <div className="toolbar" role="search">
         <input placeholder="Actor (exact)" value={actor} onChange={(e) => setFilter('actor', e.target.value)} aria-label="Actor filter" />
         <input placeholder="Action (exact)" list="audit-actions" value={action} onChange={(e) => setFilter('action', e.target.value)} aria-label="Action filter" />

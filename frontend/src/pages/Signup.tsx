@@ -56,7 +56,7 @@ export default function Signup() {
               value={password} onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password" minLength={8} maxLength={72} required
             />
-            <span className="field-hint">8–72 characters with at least one letter and one digit.</span>
+            <span className="field-hint">8–72 characters with at least one letter and one digit, and must differ from your username.</span>
           </label>
           <label className="field">
             <span className="field-label">Confirm password</span>

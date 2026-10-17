@@ -51,7 +51,7 @@ export function toApiError(err: AxiosError): ApiError {
     const detail = body.errors?.length ? `: ${body.errors.join('; ')}` : ''
     return new ApiError(status, `${body.message}${detail}`, body)
   }
-  if (status === 0) return new ApiError(0, 'Cannot reach the scheduler backend. Check that it is running.')
+  if (status === 0) return new ApiError(0, 'Cannot reach the FlowOps backend. Check that it is running.')
   return new ApiError(status, err.message || `Request failed (HTTP ${status})`)
 }
 
