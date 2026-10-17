@@ -1,0 +1,174 @@
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import type { ComponentType, ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { monitoringApi } from '../lib/api/resources'
+import { Ticker } from './ui'
+import { CommandPalette } from './palette'
+import { useAuth } from '../lib/auth'
+import { usePrefs } from '../lib/prefs'
+import { useState } from 'react'
+import {
+  AttemptsIcon, AuditIcon, ChevronIcon, ExecutionsIcon, JobsIcon, MenuIcon, MonitoringIcon,
+  MoonIcon, OverviewIcon, RunsIcon, SettingsIcon, SunIcon, UsersIcon, WorkersIcon,
+} from './icons'
+
+interface NavItem {
+  to: string
+  label: string
+  icon: ComponentType<{ width?: number; height?: number }>
+  end?: boolean
+  adminOnly?: boolean
+}
+
+const opsNav: NavItem[] = [
+  { to: '/', label: 'Overview', end: true, icon: OverviewIcon },
+  { to: '/jobs', label: 'Jobs', icon: JobsIcon },
+  { to: '/runs', label: 'Runs', icon: RunsIcon },
+  { to: '/attempts', label: 'Attempts', icon: AttemptsIcon },
+  { to: '/workers', label: 'Workers', icon: WorkersIcon },
+  { to: '/executions', label: 'Executions', icon: ExecutionsIcon },
+  { to: '/monitoring', label: 'Monitoring', icon: MonitoringIcon },
+]
+const adminNav: NavItem[] = [
+  { to: '/audit', label: 'Audit log', icon: AuditIcon, adminOnly: true },
+  { to: '/users', label: 'Users', icon: UsersIcon, adminOnly: true },
+]
+const systemNav: NavItem[] = [
+  { to: '/settings', label: 'Settings', icon: SettingsIcon },
+]
+
+// Human labels for breadcrumb segments; ids render as "#id".
+const CRUMBS: Record<string, string> = {
+  jobs: 'Jobs', runs: 'Runs', attempts: 'Attempts', workers: 'Workers',
+  executions: 'Executions', monitoring: 'Monitoring', audit: 'Audit log',
+  users: 'Users', settings: 'Settings', new: 'New', edit: 'Edit',
+}
+
+function labelFor(seg: string): string {
+  if (/^\d+$/.test(seg)) return `#${seg}`
+  return CRUMBS[seg] ?? seg
+}
+
+function Breadcrumbs() {
+  const { pathname } = useLocation()
+  const parts = pathname.split('/').filter(Boolean)
+  if (parts.length === 0) return null
+  return (
+    <nav className="breadcrumb" aria-label="Breadcrumb">
+      <NavLink to="/">Overview</NavLink>
+      {parts.map((seg, i) => {
+        const to = '/' + parts.slice(0, i + 1).join('/')
+        const last = i === parts.length - 1
+        return (
+          <span key={to} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+            <ChevronIcon width={13} height={13} aria-hidden />
+            {last ? <span aria-current="page">{labelFor(seg)}</span> : <NavLink to={to}>{labelFor(seg)}</NavLink>}
+          </span>
+        )
+      })}
+    </nav>
+  )
+}
+
+export function AppShell() {
+  const { username, role, isAdmin, logout } = useAuth()
+  const { theme, toggleTheme } = usePrefs()
+  const [open, setOpen] = useState(false)
+  const navigate = useNavigate()
+  const alertsQuery = useQuery({
+    queryKey: ['monitoring', 'ticker'],
+    queryFn: monitoringApi.summary,
+    refetchInterval: 30000,
+    retry: 0,
+  })
+  const s = alertsQuery.data
+  const ticker: string[] = []
+  if (s) {
+    if (s.oldestDueAgeSeconds > 900) ticker.push(`queue stall — oldest due run waits ${s.oldestDueAgeSeconds}s`)
+    if (s.maxHeartbeatAgeSeconds > 270) ticker.push(`worker silent — stalest heartbeat ${s.maxHeartbeatAgeSeconds}s`)
+    if (s.dispatchMode === 'legacy') ticker.push('dispatch mode LEGACY — run rows are consumed as legacy history')
+    if (s.dispatchMode === 'shadow') ticker.push('dispatch mode SHADOW — new path materializes runs but never executes')
+  }
+
+  const renderNav = (items: NavItem[]) =>
+    items.filter((n) => !n.adminOnly || isAdmin).map((n) => {
+      const Icon = n.icon
+      return (
+        <NavLink key={n.to} to={n.to} end={n.end} className="navlink" onClick={() => setOpen(false)}>
+          <span className="navicon" aria-hidden><Icon width={16} height={16} /></span>{n.label}
+        </NavLink>
+      )
+    })
+
+  return (
+    <div className="shell">
+      <a href="#main-content" className="sr-only">Skip to main content</a>
+      <aside className={`sidebar${open ? ' open' : ''}`} aria-label="Main navigation container">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden>◈</span>
+          <span>
+            <span className="brand-name">FlowOps</span>
+            <span className="brand-sub" style={{ display: 'block' }}>Job Scheduler</span>
+          </span>
+        </div>
+        <nav aria-label="Main" style={{ overflowY: 'auto', flex: 1 }}>
+          <div className="navsection">Operations</div>
+          {renderNav(opsNav)}
+          {isAdmin && <div className="navsection">Administration</div>}
+          {renderNav(adminNav)}
+          <div className="navsection">System</div>
+          {renderNav(systemNav)}
+        </nav>
+        <div className="side-foot">
+          <button className="btn sm ghost" onClick={toggleTheme} aria-label="Toggle theme" title="Toggle light / dark theme">
+            {theme === 'light' ? <MoonIcon /> : <SunIcon />}
+            {theme === 'light' ? 'Dark' : 'Light'}
+          </button>
+        </div>
+      </aside>
+      <div className="main">
+        <header className="topbar">
+          <button className="btn sm ghost menu" onClick={() => setOpen((o) => !o)} aria-label="Toggle navigation">
+            <MenuIcon />
+          </button>
+          <span className="conn" title="Backend reachable via same-origin /api">
+            <span className="dot" aria-hidden />connected
+          </span>
+          <span className="spacer" />
+          <span className="muted mono" title="Open the command palette">Ctrl K</span>
+          <span className="avatar-chip">
+            <span className="avatar" aria-hidden>{username?.slice(0, 1) ?? '?'}</span>
+            <span>{username}</span>
+            {role && <span className="role-tag">{role}</span>}
+          </span>
+          <button
+            className="btn sm ghost"
+            onClick={() => { logout(false); navigate('/login') }}
+          >
+            Sign out
+          </button>
+        </header>
+        {ticker.length > 0 && <Ticker items={ticker} />}
+        <main className="content" id="main-content" tabIndex={-1}>
+          <Breadcrumbs />
+          <Outlet />
+        </main>
+        <CommandPalette />
+      </div>
+    </div>
+  )
+}
+
+export function PageHeader({ title, sub, actions }: {
+  title: string; sub?: string; actions?: ReactNode
+}) {
+  return (
+    <div className="pagehead">
+      <div>
+        <h1>{title}</h1>
+        {sub && <p className="muted">{sub}</p>}
+      </div>
+      <div className="actions">{actions}</div>
+    </div>
+  )
+}
