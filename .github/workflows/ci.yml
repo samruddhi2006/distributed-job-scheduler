@@ -98,7 +98,15 @@ jobs:
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
 
-      - name: Flyway validate and info (PostgreSQL service)
+      - name: Flyway migrate (PostgreSQL service)
+        run: |
+          ./mvnw -B flyway:migrate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
+        env:
+          flyway_url: jdbc:postgresql://localhost:5432/job_scheduler_ci
+          flyway_user: ci_user
+          flyway_password: ci_test_password
+
+      - name: Flyway validate (PostgreSQL service)
         run: |
           ./mvnw -B flyway:validate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
         env:
