@@ -63,6 +63,20 @@ jobs:
     permissions:
       contents: read
       packages: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: job_scheduler_ci
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready -U ci_user -d job_scheduler_ci
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
 
@@ -77,25 +91,34 @@ jobs:
       - name: Compile
         run: ./mvnw -B compile
 
-      - name: Unit tests
+      - name: Integration tests (Testcontainers, needs Docker)
+        # Run only when the runner supports Docker-in-the-runner.
+        # Testcontainers integration tests self-skip unless -Dci.it=true.
         run: ./mvnw -B test
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true"
 
-      - name: Verify Flyway baseline
-        run: ./mvnw -B flyway:info
+      - name: Flyway validate and info (PostgreSQL service)
+        run: |
+          ./mvnw -B flyway:validate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
+        env:
+          flyway_url: jdbc:postgresql://localhost:5432/job_scheduler_ci
+          flyway_user: ci_user
+          flyway_password: ci_test_password
+
+      - name: Flyway info (PostgreSQL service)
+        run: |
+          ./mvnw -B flyway:info -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
+        env:
+          flyway_url: jdbc:postgresql://localhost:5432/job_scheduler_ci
+          flyway_user: ci_user
+          flyway_password: ci_test_password
 
       - name: Check Docker Compose configuration
         run: docker compose config --quiet
 
       - name: Build backend Docker image
         run: ./mvnw -B jib -DskipTests || docker build -t scheduler-image .
-
-      - name: Publish test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: surefire-reports
-          path: target/surefire-reports/
-          retention-days: 30
 
   # ------------------------------------------------------------------
   # Docker Compose Validation

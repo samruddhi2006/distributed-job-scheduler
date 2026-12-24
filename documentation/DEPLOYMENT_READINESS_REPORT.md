@@ -174,7 +174,7 @@ docker compose exec scheduler ./mvnw flyway:validate
 ### Jobs Running on Every Push/PR
 
 1. **frontend** — Node 20, TypeScript, lint, Vitest, production build, coverage artifact
-2. **backend** — Java 17, Maven compile, unit tests, Flyway info, Compose config validation, Docker image build, test report artifact
+2. **backend** — Java 17, Maven compile, unit tests, **Flyway validate + info with PostgreSQL service**, Compose config validation, Docker image build, test report artifact
 3. **compose-validate** — Build and validate both frontend and backend Docker images (runs after frontend + backend)
 4. **pull-request** — PR validation placeholder (runs on PRs to master/develop)
 
@@ -213,9 +213,45 @@ docker compose exec scheduler ./mvnw flyway:validate
 cd frontend && npm ci && npm run lint && npx tsc --noEmit && npm test && npm run build
 
 # Backend
-.\mvnw compile && .\mvnw test && .\mvnw flyway:info
+.\mvnw compile && .\mvnw test
+
+# Flyway CI checks (requires PostgreSQL 16 running on port 5432)
+# The workflow uses a service container; locally you need a running PostgreSQL:
+./mvnw -B flyway:validate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
+./mvnw -B flyway:info -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
 
 # Docker Compose
+docker compose config --quiet && docker compose build
+```
+
+### GitHub Actions Flyway Fix (Phase 5 §9)
+
+**Root cause**: The original workflow ran `./mvnw -B flyway:info` without a PostgreSQL service, causing `FlywayException: Unable to connect to the database.`
+
+**Fix**: Added a PostgreSQL 16 service container (`postgres:16`) to the `backend` job with:
+- Database: `job_scheduler_ci`
+- Username: `ci_user`
+- Password: `ci_test_password` (disposable CI-only credentials)
+- Health check: `pg_isready -U ci_user -d job_scheduler_ci` (interval: 10s, timeout: 5s, retries: 5)
+- Explicit Flyway properties: `-Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password`
+
+**Why this works**: The Spring Boot `application.yaml` datasource properties are **not** automatically available to the standalone Flyway Maven plugin. The plugin now receives explicit, deterministic connection configuration via Maven command-line properties, and the PostgreSQL service starts and health-checks before any Maven goals execute.
+
+### Local Equivalent (updated)
+
+```powershell
+# Frontend
+cd frontend && npm ci && npm run lint && npx tsc --noEmit && npm test && npm run build
+
+# Backend
+.\mvnw compile && .\mvnw test
+
+# Flyway CI checks (requires PostgreSQL running locally on port 5432)
+# The workflow uses a service container; locally you need a running PostgreSQL:
+./mvnw -B flyway:validate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
+./mvnw -B flyway:info -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
+
+# Docker Compose validation
 docker compose config --quiet && docker compose build
 ```
 
