@@ -3,7 +3,9 @@ package com.samruddhi.scheduler.service;
 import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.entity.Worker;
+import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.repository.JobAttemptRepository;
+import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,6 +18,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,6 +33,9 @@ class LeaseClaimServiceTest {
 
     @Mock
     com.samruddhi.scheduler.metrics.SchedulerMetrics metrics;
+
+    @Mock
+    JobRepository jobRepository;
 
     @InjectMocks
     LeaseClaimService claimService;
@@ -105,9 +112,44 @@ class LeaseClaimServiceTest {
     void staleTokenCannotRenew() {
         JobRun r = run(RunStatus.RUNNING, null);
         r.setLeaseToken(UUID.randomUUID());
-        when(runRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(runRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(r));
         assertFalse(claimService.renewLease(1L, UUID.randomUUID()));
         assertTrue(claimService.renewLease(1L, r.getLeaseToken()));
+    }
+
+    @Test
+    void renewRejectedWhenNotRunning() {
+        JobRun r = run(RunStatus.QUEUED, null);
+        r.setLeaseToken(UUID.randomUUID());
+        when(runRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(r));
+        assertFalse(claimService.renewLease(1L, r.getLeaseToken()));
+    }
+
+    @Test
+    void overlapSafeClaimDefersWhenSiblingActive() {
+        JobRun r = run(RunStatus.QUEUED, LocalDateTime.now().minusSeconds(1));
+        when(jobRepository.findByIdForUpdate(9L))
+                .thenReturn(Optional.of(Job.builder().id(9L).build()));
+        when(runRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(r));
+        when(runRepository.existsByJobIdAndStatusInAndIdNot(eq(9L), any(), eq(1L))).thenReturn(true);
+        Worker w = Worker.builder().id(7L).workerName("w").build();
+        assertTrue(claimService.claimDueRunForJob(9L, 1L, w, false).isEmpty());
+        // Rolled-back claim restores the slot instead of burning an attempt.
+        assertEquals(RunStatus.QUEUED, r.getStatus());
+        assertEquals(0, r.getAttemptCount());
+    }
+
+    @Test
+    void overlapSafeClaimSucceedsWithoutSiblings() {
+        JobRun r = run(RunStatus.QUEUED, LocalDateTime.now().minusSeconds(1));
+        when(jobRepository.findByIdForUpdate(9L))
+                .thenReturn(Optional.of(Job.builder().id(9L).build()));
+        when(runRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(r));
+        when(runRepository.existsByJobIdAndStatusInAndIdNot(eq(9L), any(), eq(1L))).thenReturn(false);
+        Worker w = Worker.builder().id(7L).workerName("w").build();
+        var claim = claimService.claimDueRunForJob(9L, 1L, w, false);
+        assertTrue(claim.isPresent());
+        assertEquals(1, claim.get().attemptNumber());
     }
 
     @Test

@@ -25,7 +25,9 @@ public class CreateJobRequest {
     @NotNull
     private JobStatus status;
 
+    @Min(0)
     private Integer maxRetries;
+    @Min(0)
     private Integer retryDelaySeconds;
 
     @Size(max = 262144, message = "payload must be <= 256KB")

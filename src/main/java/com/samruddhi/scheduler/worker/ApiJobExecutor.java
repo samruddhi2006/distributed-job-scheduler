@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -17,7 +18,7 @@ import java.util.Set;
 
 /**
  * Executes HTTP jobs. Payload JSON: {"url":"...","method":"GET","headers":{},"body":"..."}.
- * SSRF-guarded: allowlist + private/metadata range blocking.
+ * SSRF-guarded by {@link OutboundHttpPolicy} (resolution-based, not string prefixes).
  */
 @Component
 public class ApiJobExecutor implements JobExecutor {
@@ -25,21 +26,34 @@ public class ApiJobExecutor implements JobExecutor {
     private static final Logger log = LoggerFactory.getLogger(ApiJobExecutor.class);
     private static final int MAX_OUTPUT = 65536;
 
-    private final RestClient restClient;
     private final ObjectMapper objectMapper;
-    private final Set<String> allowlistHosts;
+    private final OutboundHttpPolicy egressPolicy;
+    private final int connectTimeoutMs;
 
-    public ApiJobExecutor(RestClient.Builder restClientBuilder,
-                          ObjectMapper objectMapper,
-                          @Value("${worker.http.allowlist:}") String allowlist) {
-        this.restClient = restClientBuilder.build();
+    public ApiJobExecutor(ObjectMapper objectMapper,
+                          @Value("${worker.http.allowlist:}") String allowlist,
+                          @Value("${worker.http.connect-timeout-ms:3000}") int connectTimeoutMs,
+                          @Value("${worker.http.allowed-ports:}") String allowedPorts) {
         this.objectMapper = objectMapper;
-        this.allowlistHosts = new HashSet<>();
+        this.connectTimeoutMs = Math.max(1, connectTimeoutMs);
+        Set<String> hosts = new HashSet<>();
         if (allowlist != null && !allowlist.isBlank()) {
             for (String h : allowlist.split(",")) {
-                if (!h.isBlank()) allowlistHosts.add(h.strip().toLowerCase());
+                if (!h.isBlank()) hosts.add(h.strip().toLowerCase(java.util.Locale.ROOT));
             }
         }
+        Set<Integer> ports = new HashSet<>();
+        if (allowedPorts != null && !allowedPorts.isBlank()) {
+            for (String p : allowedPorts.split(",")) {
+                try {
+                    int port = Integer.parseInt(p.strip());
+                    if (port >= 1 && port <= 65535) ports.add(port);
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("Invalid worker.http.allowed-ports entry: '" + p + "'");
+                }
+            }
+        }
+        this.egressPolicy = new OutboundHttpPolicy(hosts, ports.isEmpty() ? null : ports, null);
     }
 
     @Override
@@ -93,11 +107,14 @@ public class ApiJobExecutor implements JobExecutor {
         }
         validateUrl(url);
 
-        int timeoutSeconds = job.getTimeoutSeconds() != null ? job.getTimeoutSeconds() : 30;
-        log.info("API executor calling {} {} idempotencyKey={}", method, url,
-                context.idempotencyKey() != null ? context.idempotencyKey() : "-");
+        int timeoutSeconds = job.getTimeoutSeconds() != null ? Math.max(1, job.getTimeoutSeconds()) : 30;
+        log.info("API executor calling {} {} idempotencyKey={} timeout={}s", method, url,
+                context.idempotencyKey() != null ? context.idempotencyKey() : "-", timeoutSeconds);
         try {
             String finalBody = body;
+            // Per-call client so the job's own timeout is honored (the shared
+            // builder carries only global defaults and cannot vary per call).
+            RestClient restClient = clientFor(timeoutSeconds);
             var spec = restClient.method(HttpMethod.valueOf(method))
                     .uri(URI.create(url))
                     .header("Content-Type", "application/json");
@@ -120,39 +137,14 @@ public class ApiJobExecutor implements JobExecutor {
     }
 
     void validateUrl(String url) {
-        URI uri;
-        try {
-            uri = URI.create(url);
-        } catch (Exception e) {
-            throw new WorkerExecutionException("Invalid URL: " + url);
-        }
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
-        if (!scheme.equals("http") && !scheme.equals("https")) {
-            throw new WorkerExecutionException("Only http/https URLs allowed: " + url);
-        }
-        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
-        if (host.isBlank()) {
-            throw new WorkerExecutionException("URL must have a host: " + url);
-        }
-        // Block cloud metadata + loopback unless explicitly allowlisted.
-        if (host.equals("169.254.169.254") || host.equals("metadata.google.internal")) {
-            throw new WorkerExecutionException("Blocked metadata address: " + host);
-        }
-        if (isPrivateOrLoopback(host) && !allowlistHosts.contains(host)) {
-            throw new WorkerExecutionException("Blocked internal address (not allowlisted): " + host);
-        }
-        if (!allowlistHosts.isEmpty() && !allowlistHosts.contains(host)) {
-            throw new WorkerExecutionException("Host not in allowlist: " + host);
-        }
+        egressPolicy.validate(url);
     }
 
-    private boolean isPrivateOrLoopback(String host) {
-        return host.equals("localhost") || host.equals("127.0.0.1") || host.equals("::1")
-                || host.startsWith("10.") || host.startsWith("192.168.")
-                || host.startsWith("172.16.") || host.startsWith("172.17.")
-                || host.startsWith("172.18.") || host.startsWith("172.19.")
-                || host.startsWith("172.2") || host.startsWith("172.30.") || host.startsWith("172.31.")
-                || host.endsWith(".local") || host.endsWith(".internal");
+    private RestClient clientFor(int timeoutSeconds) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(connectTimeoutMs);
+        factory.setReadTimeout(timeoutSeconds * 1000);
+        return RestClient.builder().requestFactory(factory).build();
     }
 
     private String truncate(String s) {

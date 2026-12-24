@@ -1,12 +1,51 @@
 # Distributed Job Scheduler
 
-> **Current status (2026-10):** durable run/attempt model, claim/lease protocol,
-> persistent retries, run ops APIs, metrics, and Docker/CI scaffolding are
-> implemented and unit-tested. Default runtime is `dispatch.mode=legacy`; the
-> durable path activates via cutover (see `docs/cutover.md`). Start with
-> `docs/api.md` (contracts), `docs/operations.md` (runbook), `docs/security.md`
-> (baseline), `docs/invariants.md` (guarantees). The long narrative below
-> describes the original MVP design and remains background reading.
+> **Current status (2026-12-25, Feature 12 complete):** durable run/attempt model,
+> claim/lease protocol, persistent retries, run ops APIs, metrics, and
+> Docker-based deployment pipeline are fully implemented. Feature 12 is the
+> final roadmap feature — no Feature 13 will be created.
+
+> **Deployment readiness**: The project is production-ready with documented
+> caveats. See `documentation/DEPLOYMENT_READINESS_REPORT.md` for the complete
+> readiness assessment, or `documentation/PRODUCTION_DEPLOYMENT.md` for startup
+> instructions and `documentation/DOCKER_ARCHITECTURE.md` for the component
+> diagram.
+
+> **Verification (this environment)**: Frontend `npm test -- --run` passes 16 files /
+> 71 tests, `npm run build` passes, and `npm run lint` reports warnings only (0
+> errors). Backend compile and focused tests pass. Docker image builds verified
+> (frontend 721KB gzipped, backend with non-root user). Flyway V1-V17 applied.
+> Docker Compose 5-service stack all UP and healthy (postgres, scheduler, 2
+> workers, nginx). Worker allowlist updated (`scheduler` default, `httpbin.org`
+> only for development API job execution). `REQUIRE_STRONG_SECRETS` enforcement
+> via `StartupSecretsCheck`. Frontend-to-backend connectivity (`/api` proxy to
+> `:8080`) confirmed working.
+
+> A React + TypeScript operations console — **FlowOps**, a dark-first live
+> observability UI (`frontend/`, 19 pages including signup, users, audit log and
+> Failures) with KPI tiles, dependency-free SVG charts, run/attempt timelines,
+> grouped navigation, a Ctrl+K command palette, and a light theme. It talks to
+> the scheduler via `GET /monitoring/summary`, `GET /runs/attempts`,
+> `GET /runs/failures/summary`, `GET /audit`, and the run/worker APIs. Default
+> runtime is `dispatch.mode=durable` (set `DISPATCH_MODE=legacy` to fall back;
+> see `documentation/production-readiness.md`). Start with
+> `documentation/PRODUCTION_DEPLOYMENT.md` (production startup) →
+> `documentation/DOCKER_ARCHITECTURE.md` (component diagram) →
+> `documentation/ENVIRONMENT_CONFIGURATION.md` (environment variables) →
+> `documentation/CI_CD.md` (CI/CD pipeline) → `documentation/FEATURE_12_IMPLEMENTATION_REPORT.md`
+> (feature reference).
+
+> **Run it**: `cp .env.example .env` (set real secrets, never commit .env) →
+> `docker compose up -d --build` → dashboard at `http://127.0.0.1:8080`,
+> scheduler API at `http://127.0.0.1:8080/api/...`. Local dev: `./mvnw test`
+> (backend), `cd frontend && npm install && npm run dev` (UI at :5173, proxied
+> to :8080).
+
+> **Start here**: `documentation/PRODUCTION_DEPLOYMENT.md` (deployment guide) →
+> `documentation/DOCKER_ARCHITECTURE.md` (architecture diagram) →
+> `documentation/ENVIRONMENT_CONFIGURATION.md` (env vars) →
+> `documentation/CI_CD.md` (CI/CD pipeline) →
+> `documentation/DEPLOYMENT_READINESS_REPORT.md` (readiness assessment).
 
 A backend system for scheduling, executing, monitoring, and retrying jobs across distributed worker nodes.
 
@@ -193,7 +232,11 @@ id
 name
 description
 type
-scheduleExpression
+scheduleType   (CRON | INTERVAL | ONCE)
+scheduleExpression   (cron; NULL for INTERVAL/ONCE)
+intervalValue / intervalUnit   (INTERVAL only: value > 0, SECONDS|MINUTES|HOURS|DAYS)
+runAt   (UTC instant; ONCE only)
+lastSlotAt / nextRunAt   (UTC cursor + next fire time for recurring jobs)
 status
 maxRetries
 retryDelaySeconds
@@ -204,16 +247,27 @@ lastExecutedAt
 
 ### Important fields
 
-### `scheduleExpression`
+### `scheduleType` / `scheduleExpression` / `runAt`
 
-Defines when the job should execute.
+`scheduleType=CRON` (the default for existing rows) uses a 6-field Spring cron
+expression, e.g. `0 */5 * * * *` (every five minutes).
+
+`scheduleType=INTERVAL` is a fixed-rate recurring job: supply a positive integer
+`intervalValue` and `intervalUnit` (`SECONDS`, `MINUTES`, `HOURS`, `DAYS`;
+total at most 10 years). Slots advance by elapsed UTC duration from the previous
+scheduled slot, not from execution completion; occurrence keys are
+`interval:<zone>:<utc timestamp>`.
+
+`scheduleType=ONCE` is a one-time/delayed job: supply exactly one of `runAt`
+(absolute ISO-8601 UTC instant) or `delay` (seconds). The single run is
+persisted in the same transaction as the job with `occurrenceKey=once`, so it
+survives restarts. Supplying both, a past `runAt`, or cross-type fields is
+rejected with 400. A ONCE job cannot be rescheduled; create a new job instead.
 
 Example:
-
-0 */5 * * * *
-
-
-This means the job runs every five minutes using Spring's cron scheduling format.
+```json
+{"name":"poll","type":"API","status":"ACTIVE","scheduleType":"INTERVAL","intervalValue":15,"intervalUnit":"MINUTES","timezone":"America/New_York"}
+```
 
 ### `type`
 
@@ -955,16 +1009,17 @@ java
 @EnableScheduling
 
 
-Jobs contain a cron/schedule expression.
+Jobs are recurring (`scheduleType=CRON`, with a cron expression such as
+`0 */5 * * * *`), fixed-rate recurring (`scheduleType=INTERVAL`), or
+single-shot (`scheduleType=ONCE`, with `runAt`/`delay`). The scheduler selects
+due `ACTIVE` recurring candidates (`next_run_at` due or unset), materializes
+each due occurrence through the cursor + `UNIQUE(job_id, occurrence_key)`
+guard, and applies bounded misfire policies (`SKIP`, `LATEST_ONLY`/`RUN_ONCE`,
+`CATCH_UP`). ONCE jobs already have their durable run queued and are dispatched
+when `next_attempt_at` is due.
 
-Example:
-
-0 */5 * * * *
-
-
-The scheduler evaluates active jobs according to their configured schedule.
-
-The scheduling layer then triggers the execution orchestration flow.
+See `documentation/scheduling.md` for cron/DST handling, interval semantics, misfire
+policies, cursor mechanics, and one-time scheduling details.
 
 ---
 

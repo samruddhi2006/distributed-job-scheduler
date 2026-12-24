@@ -1,7 +1,10 @@
 package com.samruddhi.scheduler.scheduler;
 
 import com.samruddhi.scheduler.dto.WorkerResponse;
+import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.entity.JobRun;
+import com.samruddhi.scheduler.metrics.SchedulerMetrics;
+import com.samruddhi.scheduler.repository.JobRunRepository;
 import com.samruddhi.scheduler.service.JobDispatchService;
 import com.samruddhi.scheduler.service.JobRunService;
 import com.samruddhi.scheduler.service.WorkerSelectionService;
@@ -12,7 +15,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,6 +35,8 @@ public class RetryPoller {
     private final WorkerSelectionService workerSelectionService;
     private final JobDispatchService jobDispatchService;
     private final DueRunDispatcher dueRunDispatcher;
+    private final JobRunRepository runRepository;
+    private final SchedulerMetrics metrics;
     private final String dispatchMode;
     private final int batchSize;
 
@@ -40,22 +44,33 @@ public class RetryPoller {
                        WorkerSelectionService workerSelectionService,
                        JobDispatchService jobDispatchService,
                        DueRunDispatcher dueRunDispatcher,
+                       JobRunRepository runRepository,
+                       SchedulerMetrics metrics,
                        @Value("${dispatch.mode:legacy}") String dispatchMode,
                        @Value("${scheduler.retry-batch-size:50}") int batchSize) {
         this.jobRunService = jobRunService;
         this.workerSelectionService = workerSelectionService;
         this.jobDispatchService = jobDispatchService;
         this.dueRunDispatcher = dueRunDispatcher;
+        this.runRepository = runRepository;
+        this.metrics = metrics;
         this.dispatchMode = dispatchMode == null ? "legacy" : dispatchMode.toLowerCase();
         this.batchSize = batchSize;
     }
 
     @Scheduled(fixedDelayString = "${scheduler.retry-poller-ms:15000}")
-    @SchedulerLock(name = "retryPoll", lockAtMostFor = "50s", lockAtLeastFor = "5s")
-    @Transactional
+    @SchedulerLock(name = "retryPoll", lockAtMostFor = "50s", lockAtLeastFor = "2s")
     public void poll() {
         try {
-            List<JobRun> due = jobRunService.dueRetries(LocalDateTime.now(), batchSize);
+            List<JobRun> due = new java.util.ArrayList<>(jobRunService.dueRetries(LocalDateTime.now(), batchSize));
+            // Durable mode owns every QUEUED run. A QUEUED row with no deadline
+            // is a pre-cutover artifact (legacy dispatch cleared nextAttemptAt);
+            // recover it here so it is not stuck forever in the Runs list.
+            if ("durable".equals(dispatchMode)) {
+                for (JobRun orphan : jobRunService.orphanedQueued(batchSize)) {
+                    if (!due.contains(orphan)) due.add(orphan);
+                }
+            }
             if (due.isEmpty()) {
                 log.debug("Retry poll: nothing due");
                 return;
@@ -77,7 +92,21 @@ public class RetryPoller {
                 }
                 try {
                     WorkerResponse worker = workerSelectionService.selectWorker();
-                    jobDispatchService.dispatch(run.getJob(), worker);
+                    // Reload with job fetch-joined: poll() is deliberately NOT
+                    // transactional (see above), so the detached run's lazy job
+                    // proxy cannot be used here.
+                    Job job = runRepository.findRunWithJob(run.getId())
+                            .map(JobRun::getJob)
+                            .orElseThrow(() -> new IllegalStateException("Run vanished: " + run.getId()));
+                    jobDispatchService.dispatch(job, worker);
+                    // Consume the trigger so this QUEUED row never re-fires:
+                    // without this, the same logical run dispatches every tick.
+                    try {
+                        jobRunService.consumeLegacyDispatch(run.getId());
+                    } catch (Exception consumeFailure) {
+                        log.warn("Legacy consume failed for run {} (will re-fire next tick)",
+                                run.getId(), consumeFailure);
+                    }
                 } catch (IllegalStateException e) {
                     log.warn("Retry poll: no worker for run {}", run.getId());
                 } catch (Exception e) {
@@ -85,6 +114,7 @@ public class RetryPoller {
                 }
             }
         } catch (Exception e) {
+            metrics.pollError();
             log.error("Retry poll failed", e);
         }
     }

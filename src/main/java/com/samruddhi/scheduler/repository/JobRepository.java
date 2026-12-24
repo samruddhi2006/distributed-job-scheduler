@@ -8,17 +8,23 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface JobRepository extends JpaRepository<Job, Long>{
+public interface JobRepository extends JpaRepository<Job, Long>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<Job> {
 
     List<Job> findByStatus(JobStatus status);
 
     Page<Job> findByStatus(JobStatus status, Pageable pageable);
+
+
+
+    long countByStatus(JobStatus status);
 
     /** Row-locked read for scheduling-cursor advancement (correction 3). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

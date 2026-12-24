@@ -47,31 +47,55 @@ worker:
   heartbeat:
     interval-ms: ${WORKER_HEARTBEAT_MS:30000}
     timeout-seconds: ${WORKER_HEARTBEAT_TIMEOUT_S:90}
-  executor:
-    core-size: ${WORKER_EXEC_CORE:4}
-    max-size: ${WORKER_EXEC_MAX:8}
-    queue-capacity: ${WORKER_EXEC_QUEUE:100}
   http:
     allowlist: ${WORKER_HTTP_ALLOWLIST:}
+    # Explicit ports only when set (empty = any port, backwards compatible).
+    # Example: WORKER_HTTP_ALLOWED_PORTS=80,443.
+    allowed-ports: ${WORKER_HTTP_ALLOWED_PORTS:}
+    # Scheduler->worker URL scheme. http is local/dev only; production sets
+    # WORKER_HTTP_SCHEME=https (or TLS-terminating reverse proxy).
+    scheme: ${WORKER_HTTP_SCHEME:http}
   scripts:
     enabled: ${WORKER_SCRIPTS_ENABLED:false}
     base-dir: ${WORKER_SCRIPTS_BASE_DIR:/tmp/job-scripts}
 
 scheduler:
-  poll-ms: ${SCHEDULER_POLL_MS:15000}
-  retry-poller-ms: ${SCHEDULER_RETRY_POLLER_MS:15000}
+  # Poll cadence. Tuned for responsive near-real-time dispatch: the retry
+  # poller is what picks up manual triggers and due retries, so it runs faster
+  # than the cron evaluation tick.
+  poll-ms: ${SCHEDULER_POLL_MS:10000}
+  retry-poller-ms: ${SCHEDULER_RETRY_POLLER_MS:5000}
   retry-batch-size: 50
   health-monitor-ms: 30000
   reconciler-ms: 30000
   max-catchup-slots: 500
   misfire-policy: LATEST_ONLY
 
-# Cutover gates (correction 6):
-# legacy  - only the old job_execution dispatcher executes work (default, current behavior).
-# shadow  - additionally materializes occurrence runs + cursor for comparison; new path never executes.
-# durable - only the run/attempt model dispatches work; legacy orchestrator is not invoked.
+app:
+  auth:
+    # Signup for new accounts (OPERATOR by default; the very first account,
+    # when the DB has none, becomes ADMIN). Set ALLOW_SIGNUP=false in
+    # production once the accounts you need exist.
+    allow-signup: ${ALLOW_SIGNUP:true}
+    # Session token lifetime for the dashboard (Bearer tokens).
+    token-ttl-hours: ${AUTH_TOKEN_TTL_HOURS:12}
+    # Break-glass only: forces the env admin's password back to APP_ADMIN_PASS
+    # on boot (and revokes its sessions). Leave false in normal operation.
+    admin-reset-on-boot: ${ADMIN_RESET_ON_BOOT:false}
+  secrets:
+    # Fail startup when shipped default credentials are in use. Keep false for
+    # local dev; set REQUIRE_STRONG_SECRETS=true in production.
+    require-strong: ${REQUIRE_STRONG_SECRETS:false}
+
+# Dispatch engine selection:
+# durable - the run/attempt model dispatches work: QUEUED->RUNNING->terminal,
+#           lease/fencing, reconciler, durable retries. This is the product's
+#           designed execution path and the default.
+# shadow  - additionally materializes occurrence runs + cursor for comparison; the new path never executes.
+# legacy  - rollback only: the old job_execution dispatcher executes work and
+#           manual run rows are consumed as legacy history (never reach a terminal status).
 dispatch:
-  mode: ${DISPATCH_MODE:legacy}
+  mode: ${DISPATCH_MODE:durable}
 
 retry:
   base-delay-seconds: ${RETRY_BASE_DELAY_S:60}
@@ -84,8 +108,12 @@ management:
         include: health,info,metrics,prometheus
   endpoint:
     health:
-      show-details: always
+      show-details: when-authorized
 
 logging:
+  # requestId (RequestIdFilter/MDC) correlates a dashboard action with server
+  # logs and the audit_events row; "-" outside HTTP requests (scheduler loops).
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [%15.15t] [%X{requestId:-}] %-40.40logger{39} : %m%n%wEx"
   level:
     com.samruddhi.scheduler.scheduler.JobScheduler: DEBUG

@@ -1,16 +1,17 @@
-# Local distributed run: PostgreSQL + 1 scheduler + 2 workers.
+# Production deployment: PostgreSQL + Nginx reverse proxy + Scheduler + 2 Workers.
 # Copy .env.example to .env and set real secrets before use.
+# Production: only nginx port is exposed. Keep DB and worker ports private.
+# Development: set DJS_PG_HOST_PORT, etc. in .env to expose ports locally.
 name: distributed-job-scheduler
 
 services:
+
   postgres:
     image: postgres:16
     environment:
       POSTGRES_DB: job_scheduler
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DB_PASS:-admin}
-    ports:
-      - "5432:5432"
+      POSTGRES_PASSWORD: ${DB_PASS}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,57 +19,76 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    # In production, do NOT publish host port - keep private on Docker network.
+    # In development, set DJS_PG_HOST_PORT=55432 in .env to map 127.0.0.1:55432→5432.
+
+  nginx:
+    build: ./frontend
+    depends_on:
+      - scheduler
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    # Frontend at http://127.0.0.1:8080
+    # Nginx proxies /api → scheduler via Docker DNS (scheduler:8080)
 
   scheduler:
     build: .
     depends_on:
-      postgres:
-        condition: service_healthy
+      - postgres
     environment:
       SPRING_PROFILES_ACTIVE: scheduler
       DB_URL: jdbc:postgresql://postgres:5432/job_scheduler
       DB_USER: postgres
-      DB_PASS: ${DB_PASS:-admin}
-      APP_ADMIN_USER: ${APP_ADMIN_USER:-admin}
-      APP_ADMIN_PASS: ${APP_ADMIN_PASS:-admin123}
-      WORKER_TOKEN: ${WORKER_TOKEN:-change-me-worker-token}
-      DISPATCH_MODE: ${DISPATCH_MODE:-legacy}
-    ports:
-      - "8080:8080"
+      DB_PASSWORD: ${DB_PASS}
+      APP_ADMIN_USER: ${APP_ADMIN_USER}
+      APP_ADMIN_PASS: ${APP_ADMIN_PASS}
+      WORKER_TOKEN: ${WORKER_TOKEN}
+      WORKER_HEARTBEAT_TIMEOUT_S: ${WORKER_HEARTBEAT_TIMEOUT_S:-90}
+      WORKER_OFFLINE_TIMEOUT_S: ${WORKER_OFFLINE_TIMEOUT_S:-300}
+      DISPATCH_MODE: ${DISPATCH_MODE:-durable}
+    # Scheduler is private by default; expose in dev with: ports: - "127.0.0.1:8080:8080"
 
   worker-1:
     build: .
     depends_on:
-      postgres:
-        condition: service_healthy
+      - postgres
     environment:
       SPRING_PROFILES_ACTIVE: worker
       DB_URL: jdbc:postgresql://postgres:5432/job_scheduler
       DB_USER: postgres
-      DB_PASS: ${DB_PASS:-admin}
+      DB_PASSWORD: ${DB_PASS}
       WORKER_NAME: worker-1
       WORKER_HOST: worker-1
       WORKER_PORT: 8081
-      WORKER_TOKEN: ${WORKER_TOKEN:-change-me-worker-token}
-    ports:
-      - "8081:8081"
+      WORKER_TOKEN: ${WORKER_TOKEN}
+      WORKER_HEARTBEAT_MS: ${WORKER_HEARTBEAT_MS:-30000}
+      WORKER_MAX_CONCURRENCY: ${WORKER_MAX_CONCURRENCY:-0}
+      WORKER_CAPABILITIES: ${WORKER_CAPABILITIES:-}
+      # Default allowlist: only scheduler. Add httpbin.org only for development API job execution.
+      WORKER_HTTP_ALLOWLIST: ${WORKER_HTTP_ALLOWLIST:-scheduler}
+    # Worker is private by default; no host port mapping in production.
 
   worker-2:
     build: .
     depends_on:
-      postgres:
-        condition: service_healthy
+      - postgres
     environment:
       SPRING_PROFILES_ACTIVE: worker
       DB_URL: jdbc:postgresql://postgres:5432/job_scheduler
       DB_USER: postgres
-      DB_PASS: ${DB_PASS:-admin}
+      DB_PASSWORD: ${DB_PASS}
       WORKER_NAME: worker-2
       WORKER_HOST: worker-2
       WORKER_PORT: 8081
-      WORKER_TOKEN: ${WORKER_TOKEN:-change-me-worker-token}
-    ports:
-      - "8082:8081"
+      WORKER_TOKEN: ${WORKER_TOKEN}
+      WORKER_HEARTBEAT_MS: ${WORKER_HEARTBEAT_MS:-30000}
+      WORKER_MAX_CONCURRENCY: ${WORKER_MAX_CONCURRENCY:-0}
+      WORKER_CAPABILITIES: ${WORKER_CAPABILITIES:-}
+      # Default allowlist: only scheduler. Add httpbin.org only for development API job execution.
+      WORKER_HTTP_ALLOWLIST: ${WORKER_HTTP_ALLOWLIST:-scheduler}
+    # Worker is private by default; no host port mapping in production.
 
 volumes:
   pgdata:

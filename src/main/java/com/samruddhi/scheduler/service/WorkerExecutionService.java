@@ -17,7 +17,6 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Profile("worker")
@@ -34,19 +33,27 @@ public class WorkerExecutionService {
 
     private final JobAttemptRepository jobAttemptRepository;
 
+    private final LeaseRenewer leaseRenewer;
+
     public WorkerExecutionService(
             JobRepository jobRepository,
             JobExecutorFactory jobExecutorFactory,
             JobRunRepository jobRunRepository,
-            JobAttemptRepository jobAttemptRepository
+            JobAttemptRepository jobAttemptRepository,
+            LeaseRenewer leaseRenewer
     ) {
         this.jobRepository = jobRepository;
         this.jobExecutorFactory = jobExecutorFactory;
         this.jobRunRepository = jobRunRepository;
         this.jobAttemptRepository = jobAttemptRepository;
+        this.leaseRenewer = leaseRenewer;
     }
 
-    @Transactional
+    // Deliberately NOT transactional (Phase 6 §10.1): the executor performs
+    // network/process/DB work that can run for minutes. Holding a DB
+    // transaction (and pooled connection) around it starves the pool and
+    // escalates lock contention. All reads below run in their own short
+    // transactions; lease renewal uses its own session.
     public WorkerJobExecutionResponse execute(
             WorkerJobExecutionRequest request
     ) {
@@ -126,7 +133,22 @@ public class WorkerExecutionService {
             if (request.getRunPayload() != null) {
                 effectiveJob = copyWithPayload(job, request.getRunPayload());
             }
-            String output = executor.execute(effectiveJob, context);
+            String output;
+            if (request.getRunId() != null && request.getLeaseToken() != null) {
+                // Durable path: renew the lease while the executor runs so long
+                // executions are not reclaimed mid-flight. If ownership was lost,
+                // report failure — the scheduler's fencing check rejects the ack.
+                try (LeaseRenewer.RenewalSession renewal =
+                             leaseRenewer.start(request.getRunId(), request.getLeaseToken())) {
+                    output = executor.execute(effectiveJob, context);
+                    if (renewal.isSuperseded()) {
+                        return failureResponse(request,
+                                "Lease superseded during execution of run " + request.getRunId());
+                    }
+                }
+            } else {
+                output = executor.execute(effectiveJob, context);
+            }
 
             log.info(
                     "Job {} executed successfully",
@@ -196,6 +218,10 @@ public class WorkerExecutionService {
 
     private WorkerJobExecutionResponse stale(WorkerJobExecutionRequest request, String reason) {
         log.warn("Rejecting execution: {}", reason);
+        return failureResponse(request, reason);
+    }
+
+    private WorkerJobExecutionResponse failureResponse(WorkerJobExecutionRequest request, String reason) {
         return WorkerJobExecutionResponse.builder()
                 .success(false)
                 .message(reason)

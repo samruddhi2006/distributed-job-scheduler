@@ -1,0 +1,472 @@
+# Distributed Job Scheduler — public API contract (Phase 7).
+# Source of truth alongside docs/api.md; validated by controller contract tests.
+# No springdoc dependency: springdoc-openapi-starter-webmvc-ui 2.8.6 targets
+# Spring Boot 3 and is unverified against this project's Spring Boot 4 baseline.
+openapi: 3.0.3
+info:
+  title: Distributed Job Scheduler API
+  version: 1.0.0
+  description: |
+    Scheduler public API + worker ingress (X-Worker-Token). Authentication is
+    Bearer (POST /auth/login) or DB-backed HTTP Basic; roles ADMIN/OPERATOR —
+    job/worker mutations, /users and /audit are ADMIN-only, reads and POST
+    /runs/** allow OPERATOR. Every scheduler response is wrapped in ApiResponse
+    except POST /worker/executions (raw WorkerJobExecutionResponse, HTTP 200).
+servers:
+  - url: http://localhost:8080
+    description: scheduler (profile `scheduler`)
+security:
+  - bearerAuth: []
+  - basicAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: opaque session token from /auth/login; hash-at-rest, TTL, revocable
+    basicAuth:
+      type: http
+      scheme: basic
+      description: DB-backed (app_users) for scripts/back-compat
+    workerToken:
+      type: apiKey
+      in: header
+      name: X-Worker-Token
+  schemas:
+    ApiResponse:
+      type: object
+      required: [success, message, timestamp]
+      properties:
+        success: { type: boolean }
+        message: { type: string }
+        data: { description: resource payload, nullable: true }
+        timestamp: { type: string, format: date-time }
+    ErrorResponse:
+      type: object
+      required: [success, message, path, timestamp]
+      properties:
+        success: { type: boolean, enum: [false] }
+        message: { type: string }
+        errors: { type: array, items: { type: string } }
+        path: { type: string }
+        timestamp: { type: string, format: date-time }
+    JobResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        type: { type: string, enum: [API, SCRIPT, DATABASE] }
+        scheduleExpression: { type: string, example: "0 */5 * * * *" }
+        status: { type: string, enum: [ACTIVE, PAUSED] }
+        maxRetries: { type: integer, minimum: 0 }
+        retryDelaySeconds: { type: integer, minimum: 0 }
+        payloadVersion: { type: integer }
+        timeoutSeconds: { type: integer, minimum: 1 }
+        timezone: { type: string, example: UTC, nullable: true }
+        allowOverlap: { type: boolean }
+        priority: { type: integer }
+        version: { type: integer, description: optimistic-locking version; echo back on PUT, stale → 409 }
+        lastExecutedAt: { type: string, format: date-time, nullable: true }
+    CreateJobRequest:
+      type: object
+      required: [name, type, scheduleExpression, status]
+      properties:
+        name: { type: string }
+        description: { type: string, maxLength: 1024 }
+        type: { type: string, enum: [API, SCRIPT, DATABASE] }
+        scheduleExpression: { type: string }
+        status: { type: string, enum: [ACTIVE, PAUSED] }
+        maxRetries: { type: integer, minimum: 0 }
+        retryDelaySeconds: { type: integer, minimum: 0 }
+        payload: { type: string, maxLength: 262144 }
+        timezone: { type: string }
+        allowOverlap: { type: boolean }
+        timeoutSeconds: { type: integer, minimum: 1 }
+        version: { type: integer, description: optimistic-locking version from a prior GET; stale → 409 }
+    JobRunResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        jobId: { type: integer, format: int64 }
+        occurrenceKey: { type: string }
+        status: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED] }
+        attemptCount: { type: integer }
+        maxAttempts: { type: integer }
+        nextAttemptAt: { type: string, format: date-time, nullable: true }
+        failureReason: { type: string, nullable: true }
+        durationMs: { type: integer, format: int64, nullable: true }
+    JobAttemptResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        attemptNumber: { type: integer }
+        status: { type: string, enum: [CLAIMED, RUNNING, SUCCEEDED, FAILED, TIMED_OUT] }
+        output: { type: string, nullable: true }
+        error: { type: string, nullable: true }
+    WorkerResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        workerName: { type: string }
+        host: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        status: { type: string, enum: [ACTIVE, INACTIVE, OFFLINE] }
+        lastHeartbeat: { type: string, format: date-time, nullable: true }
+    PaginatedRunResponse:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/JobRunResponse' } }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+    MonitoringSummary:
+      type: object
+      properties:
+        jobsTotal: { type: integer, format: int64 }
+        jobsByStatus: { type: object, additionalProperties: { type: integer, format: int64 } }
+        runsByStatus: { type: object, additionalProperties: { type: integer, format: int64 } }
+        queuedRuns: { type: integer, format: int64 }
+        runningRuns: { type: integer, format: int64 }
+        oldestDueAgeSeconds: { type: integer, format: int64 }
+        workersActive: { type: integer, format: int64 }
+        workersInactive: { type: integer, format: int64 }
+        workersOffline: { type: integer, format: int64 }
+        maxHeartbeatAgeSeconds: { type: integer, format: int64 }
+        serverTime: { type: string, format: date-time }
+        uptimeMillis: { type: integer, format: int64 }
+        dispatchMode: { type: string, enum: [legacy, shadow, durable] }
+    AuditEvent:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+        actor: { type: string, example: admin }
+        action: { type: string, example: job.create }
+        resourceType: { type: string, enum: [job, run, worker, user], nullable: true }
+        resourceId: { type: string, nullable: true }
+        detail: { type: string, nullable: true, description: redacted and truncated before storage }
+        requestId: { type: string, nullable: true, description: correlates with X-Request-Id response header and server log pattern }
+    UserResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        username: { type: string }
+        role: { type: string, enum: [ADMIN, OPERATOR] }
+        enabled: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        lastLoginAt: { type: string, format: date-time, nullable: true }
+    AuthSessionResponse:
+      type: object
+      properties:
+        token: { type: string, description: opaque bearer token; presented in Authorization header }
+        expiresAt: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/UserResponse' }
+    SignupRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 3, maxLength: 64, description: word characters; case-insensitively unique }
+        password: { type: string, minLength: 8, maxLength: 72, description: must contain a letter and a digit and differ from the username }
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string }
+        newPassword: { type: string, minLength: 8, maxLength: 72 }
+    UpdateUserRequest:
+      type: object
+      properties:
+        role: { type: string, enum: [ADMIN, OPERATOR] }
+        enabled: { type: boolean, description: disabling revokes all of the user's sessions immediately }
+paths:
+  /auth/signup:
+    post:
+      summary: Self-service signup (OPERATOR; the first account on an empty DB becomes ADMIN)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignupRequest' }
+      responses:
+        '201': { description: ApiResponse of AuthSessionResponse (auto-login) }
+        '400': { description: ErrorResponse (policy violation) }
+        '403': { description: signups disabled (app.auth.allow-signup=false) }
+        '409': { description: username taken }
+  /auth/login:
+    post:
+      summary: Exchange credentials for an opaque session token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { description: ApiResponse of AuthSessionResponse }
+        '401': { description: 'ErrorResponse (uniform: unknown user or wrong password)' }
+        '403': { description: account disabled }
+        '429': { description: throttled (AuthThrottleFilter) }
+  /auth/logout:
+    post:
+      summary: Revoke the presented token (idempotent)
+      responses:
+        '200': { description: logged out }
+  /auth/me:
+    get:
+      summary: Current principal (works for Basic and Bearer)
+      responses:
+        '200': { description: ApiResponse of UserResponse }
+        '401': { description: unauthorized }
+  /auth/change-password:
+    post:
+      summary: Change own password; revokes every other session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '200': { description: changed }
+        '400': { description: wrong current password or policy violation (not 401 — reserved for expiry) }
+  /users:
+    get:
+      summary: Search users (ADMIN)
+      parameters:
+        - { name: search, in: query, description: case-insensitive username substring, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 20, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: ApiResponse of PaginatedResponse of UserResponse }
+        '401': { description: unauthorized }
+        '403': { description: OPERATOR role }
+  /users/{id}:
+    patch:
+      summary: Admin role/enable change (self-demote/self-disable → 409)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUserRequest' }
+      responses:
+        '200': { description: ApiResponse of UserResponse }
+        '400': { description: ErrorResponse (no fields) }
+        '404': { description: unknown user }
+        '409': { description: self-lockout guard }
+  /jobs:
+    get:
+      summary: List jobs (server-paginated, stable id order, optional filters)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [ACTIVE, PAUSED] } }
+        - { name: type, in: query, schema: { type: string, enum: [API, SCRIPT, DATABASE] } }
+        - { name: search, in: query, description: case-insensitive name substring, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 20, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: ApiResponse of PaginatedResponse of JobResponse }
+        '400': { description: bad page/size/status/type }
+        '401': { description: unauthorized }
+    post:
+      summary: Create job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateJobRequest' }
+      responses:
+        '201': { description: ApiResponse of JobResponse }
+        '400': { description: ErrorResponse (validation, bad cron/timezone) }
+  /jobs/{id}:
+    get:
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: ApiResponse of JobResponse }
+        '400': { description: malformed id }
+        '404': { description: ErrorResponse }
+    put:
+      summary: Full replacement update (null retry/timezone/overlap/timeout fields keep values; status required)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: ApiResponse of JobResponse }
+        '400': { description: ErrorResponse }
+        '404': { description: ErrorResponse }
+    delete:
+      responses:
+        '200': { description: deleted }
+        '404': { description: ErrorResponse }
+        '409': { description: history exists — pause instead }
+  /jobs/{id}/pause:
+    patch:
+      responses:
+        '200': { description: ApiResponse of JobResponse (PAUSED) }
+  /jobs/{id}/resume:
+    patch:
+      responses:
+        '200': { description: ApiResponse of JobResponse (ACTIVE) }
+  /runs:
+    get:
+      summary: Search runs (stable sort createdAt desc + id desc)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED] } }
+        - { name: jobId, in: query, schema: { type: integer } }
+        - { name: workerId, in: query, schema: { type: integer } }
+        - { name: from, in: query, description: ISO datetime with offset, normalized to UTC, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 20, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: ApiResponse of PaginatedRunResponse }
+        '400': { description: ErrorResponse (bad page/size/status/datetime) }
+  /runs/jobs/{jobId}/execute:
+    post:
+      summary: Manual trigger; Idempotency-Key replay returns original (200)
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { type: integer } }
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+      responses:
+        '201': { description: new run }
+        '200': { description: idempotent replay }
+        '400': { description: job not ACTIVE }
+        '404': { description: unknown job }
+  /runs/{id}/retry:
+    post:
+      summary: Same identity, new attempt (FAILED/CANCELLED with attempts left)
+      responses:
+        '200': { description: requeued run }
+        '404': { description: ErrorResponse }
+        '409': { description: ineligible state }
+  /runs/{id}/rerun:
+    post:
+      summary: New manual run copying source payload override; source untouched
+      responses:
+        '201': { description: new run }
+        '200': { description: idempotent replay }
+        '404': { description: ErrorResponse }
+  /runs/{id}/cancel:
+    post:
+      summary: QUEUED stops durably; RUNNING sets cancelRequested (side effects may continue)
+      responses:
+        '200': { description: CancelRunResponse with sideEffectMayContinue }
+        '404': { description: ErrorResponse }
+        '409': { description: already terminal }
+  /runs/{id}:
+    get:
+      responses:
+        '200': { description: ApiResponse of JobRunResponse }
+        '404': { description: ErrorResponse }
+  /runs/attempts:
+    get:
+      summary: Global attempt history (server-paginated; lean rows without leaseToken/output bodies; time range filters completion time, in-flight attempts always match)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [CLAIMED, RUNNING, SUCCEEDED, FAILED, TIMED_OUT] } }
+        - { name: jobId, in: query, schema: { type: integer } }
+        - { name: workerId, in: query, schema: { type: integer } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 20, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: ApiResponse of PaginatedResponse of JobAttemptSummary }
+        '400': { description: bad page/size/status/datetime }
+  /runs/{id}/attempts:
+    get:
+      summary: Append-only attempt history for one run (unpaged; bounded by maxAttempts)
+      responses:
+        '200': { description: ApiResponse of JobAttemptResponse array }
+        '404': { description: ErrorResponse }
+  /workers:
+    get:
+      summary: List workers (server-paginated, stable id order, optional filters)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [ACTIVE, INACTIVE, OFFLINE] } }
+        - { name: search, in: query, description: case-insensitive workerName substring, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 20, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: ApiResponse of PaginatedResponse of WorkerResponse }
+        '400': { description: bad page/size/status }
+        '401': { description: unauthorized }
+    post:
+      summary: Register (upsert by workerName → ACTIVE + heartbeat)
+      responses:
+        '201': { description: first registration }
+        '200': { description: replay (already registered) }
+        '400': { description: validation (blank fields, port 1–65535) }
+  /workers/active:
+    get:
+      responses:
+        '200': { description: ApiResponse of WorkerResponse array }
+  /workers/{id}:
+    get:
+      responses:
+        '200': { description: ApiResponse of WorkerResponse }
+        '400': { description: malformed id }
+        '404': { description: ErrorResponse }
+    delete:
+      summary: Deregister → OFFLINE (sticky; heartbeats never revive)
+      responses:
+        '200': { description: ApiResponse of WorkerResponse }
+        '404': { description: ErrorResponse }
+  /workers/{id}/heartbeat:
+    post:
+      responses:
+        '200': { description: heartbeat recorded }
+        '404': { description: unknown worker }
+  /executions/{id}:
+    get:
+      summary: Legacy execution history (read-only)
+      responses:
+        '200': { description: ApiResponse of JobExecutionResponse }
+        '404': { description: ErrorResponse }
+  /executions/job/{jobId}:
+    get:
+      summary: Legacy executions for a job (server-paginated, newest first)
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { type: integer } }
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 20, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: ApiResponse of PaginatedResponse of JobExecutionResponse }
+        '400': { description: bad page/size/id }
+  /monitoring/summary:
+    get:
+      summary: Sanitized aggregates for the dashboard (any authenticated role)
+      responses:
+        '200': { description: ApiResponse of MonitoringSummary }
+        '401': { description: unauthorized }
+  /audit:
+    get:
+      summary: Durable admin audit trail (newest first, server-paginated; exact-match filters; rows written in the mutation's transaction)
+      parameters:
+        - { name: actor, in: query, schema: { type: string } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: resourceType, in: query, schema: { type: string, enum: [job, run, worker] } }
+        - { name: resourceId, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 20, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: ApiResponse of PaginatedResponse of AuditEvent }
+        '400': { description: bad page/size/datetime }
+        '401': { description: unauthorized }
+  /worker/executions:
+    post:
+      summary: Worker ingress (scheduler → worker only; never called by browsers)
+      security:
+        - workerToken: []
+      responses:
+        '200': { description: raw WorkerJobExecutionResponse; check `success` }
+        '401': { description: bad/missing token }

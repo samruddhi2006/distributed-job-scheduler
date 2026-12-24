@@ -5,6 +5,7 @@ import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.entity.Worker;
 import com.samruddhi.scheduler.metrics.SchedulerMetrics;
 import com.samruddhi.scheduler.repository.JobAttemptRepository;
+import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,13 +41,56 @@ public class LeaseClaimService {
 
     private final JobRunRepository runRepository;
     private final JobAttemptRepository attemptRepository;
+    private final JobRepository jobRepository;
     private final SchedulerMetrics metrics;
 
     public LeaseClaimService(JobRunRepository runRepository, JobAttemptRepository attemptRepository,
-                             SchedulerMetrics metrics) {
+                             JobRepository jobRepository, SchedulerMetrics metrics) {
         this.runRepository = runRepository;
         this.attemptRepository = attemptRepository;
+        this.jobRepository = jobRepository;
         this.metrics = metrics;
+    }
+
+    /**
+     * Overlap-safe claim (Phase 1, §5.3). Locks the parent job row FIRST, then
+     * the run row (consistent {@code job → run} lock order across all
+     * schedulers), and re-checks the overlap policy while holding both locks.
+     * Concurrent dispatchers for different runs of the same
+     * {@code allowOverlap=false} job serialize on the job row: the loser sees
+     * the winner's committed RUNNING state and defers. Correct across
+     * scheduler instances, not just threads in one JVM.
+     *
+     * @param allowOverlap the job's current overlap flag (read by the caller
+     *                     from the fetched job)
+     */
+    @Transactional
+    public Optional<Claim> claimDueRunForJob(Long jobId, Long runId, Worker worker, boolean allowOverlap) {
+        // Best-effort fast path is intentionally NOT done here: any non-locking
+        // pre-check would reintroduce the check-then-act race this method closes.
+        if (jobRepository.findByIdForUpdate(jobId).isEmpty()) return Optional.empty();
+        Optional<Claim> claimed = claimDueRun(runId, worker);
+        if (claimed.isEmpty()) return Optional.empty();
+        if (!allowOverlap && hasSiblingActiveRun(jobId, runId)) {
+            // Lost the overlap race: undo this claim without consuming the
+            // attempt slot (same semantics as a proven-unsent release).
+            releaseUnsentClaim(runId, claimed.get().leaseToken());
+            log.debug("Overlap race lost for run {} (job {}), claim rolled back", runId, jobId);
+            return Optional.empty();
+        }
+        return claimed;
+    }
+
+    private boolean hasSiblingActiveRun(Long jobId, Long runId) {
+        // Only a RUNNING sibling blocks: it holds a live lease. QUEUED
+        // siblings must NOT block — they are just future work waiting their
+        // turn, and counting them causes mutual deferral: with two QUEUED runs
+        // coexisting (normal for manual triggers), each claimant would see the
+        // other as "active" and roll back, so nothing could ever dispatch.
+        // The loser of a race stays QUEUED+due and retries on later ticks,
+        // serializing behind the winner until it completes.
+        return runRepository.existsByJobIdAndStatusInAndIdNot(
+                jobId, java.util.List.of(RunStatus.RUNNING), runId);
     }
 
     /** Atomically claims a QUEUED+due run for an already-selected worker. */
@@ -103,12 +147,21 @@ public class LeaseClaimService {
         return true;
     }
 
-    /** Worker heartbeat for long runs; only the current token may renew. */
+    /**
+     * Worker heartbeat for long runs. Row-locked and conditional: only the
+     * current token holder of a still-RUNNING run may extend the lease, so a
+     * renewal racing a reconciler/ack cannot resurrect a requeued or terminal
+     * run.
+     */
     @Transactional
     public boolean renewLease(Long runId, UUID token) {
-        Optional<JobRun> opt = runRepository.findById(runId);
+        Optional<JobRun> opt = runRepository.findByIdForUpdate(runId);
         if (opt.isEmpty()) return false;
         JobRun run = opt.get();
+        if (run.getStatus() != RunStatus.RUNNING) {
+            log.warn("Lease renew rejected for run {} (status={}, not RUNNING)", runId, run.getStatus());
+            return false;
+        }
         if (!token.equals(run.getLeaseToken())) {
             log.warn("Lease renew rejected for run {} (stale token)", runId);
             return false;

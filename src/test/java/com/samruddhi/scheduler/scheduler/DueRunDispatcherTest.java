@@ -27,7 +27,9 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -57,23 +59,40 @@ class DueRunDispatcherTest {
     }
 
     @Test
-    void defersWhenOverlapBlocked() {
+    void defersWhenOverlapClaimLosesRace() {
+        // Overlap is enforced atomically inside claimDueRunForJob; the
+        // dispatcher performs no racy pre-check, so an overlap loss surfaces
+        // as an empty claim without touching worker selection or dispatch.
         JobRun r = run(job(false));
         when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
-        when(runRepository.existsByJobIdAndStatusIn(9L, List.of(RunStatus.RUNNING))).thenReturn(true);
+        var selected = com.samruddhi.scheduler.dto.WorkerResponse.builder().id(7L).workerName("w").build();
+        when(selectionService.selectWorker()).thenReturn(selected);
+        when(workerService.getWorkerEntityById(7L)).thenReturn(Worker.builder().id(7L).workerName("w").build());
+        when(claimService.claimDueRunForJob(eq(9L), eq(1L), any(), eq(true))).thenReturn(Optional.empty());
         assertFalse(dispatcher.dispatchDueRun(1L));
-        verifyNoInteractions(selectionService, claimService, workerClient);
+        verifyNoInteractions(workerClient, jobRunService);
     }
 
     @Test
-    void defersSecondQueuedRunForNonOverlapJob() {
+    void passesAllowOverlapFlagIntoClaim() {
         JobRun r = run(job(false));
         when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
-        when(runRepository.existsByJobIdAndStatusIn(9L, List.of(RunStatus.RUNNING))).thenReturn(false);
-        when(runRepository.existsByJobIdAndStatusInAndIdNot(
-                9L, List.of(RunStatus.QUEUED, RunStatus.RUNNING), 1L)).thenReturn(true);
+        var selected = com.samruddhi.scheduler.dto.WorkerResponse.builder().id(7L).workerName("w").build();
+        when(selectionService.selectWorker()).thenReturn(selected);
+        when(workerService.getWorkerEntityById(7L)).thenReturn(Worker.builder().id(7L).workerName("w").build());
+        when(claimService.claimDueRunForJob(eq(9L), eq(1L), any(), eq(true))).thenReturn(Optional.empty());
         assertFalse(dispatcher.dispatchDueRun(1L));
-        verifyNoInteractions(selectionService, claimService, workerClient);
+        verify(claimService).claimDueRunForJob(eq(9L), eq(1L), any(), eq(true));
+    }
+
+    @Test
+    void skipsRunsOfInactiveJobsWithoutBurningAttempts() {
+        Job paused = job(true);
+        paused.setStatus(JobStatus.PAUSED);
+        JobRun r = run(paused);
+        when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
+        assertFalse(dispatcher.dispatchDueRun(1L));
+        verifyNoInteractions(selectionService, claimService, workerClient, jobRunService);
     }
 
     @Test
@@ -92,7 +111,7 @@ class DueRunDispatcherTest {
         var selected = com.samruddhi.scheduler.dto.WorkerResponse.builder().id(7L).workerName("w").build();
         when(selectionService.selectWorker()).thenReturn(selected);
         when(workerService.getWorkerEntityById(7L)).thenReturn(Worker.builder().id(7L).workerName("w").build());
-        when(claimService.claimDueRun(anyLong(), any())).thenReturn(Optional.empty());
+        when(claimService.claimDueRunForJob(eq(9L), eq(1L), any(), anyBoolean())).thenReturn(Optional.empty());
         assertFalse(dispatcher.dispatchDueRun(1L));
         verifyNoInteractions(workerClient, jobRunService);
     }
@@ -106,7 +125,7 @@ class DueRunDispatcherTest {
         Worker w = Worker.builder().id(7L).workerName("w").build();
         when(workerService.getWorkerEntityById(7L)).thenReturn(w);
         var token = java.util.UUID.randomUUID();
-        when(claimService.claimDueRun(anyLong(), any()))
+        when(claimService.claimDueRunForJob(eq(9L), eq(1L), any(), anyBoolean()))
                 .thenReturn(Optional.of(new LeaseClaimService.Claim(1L, token, 1L, 1)));
         when(workerClient.executeJob(any(), any()))
                 .thenThrow(new WorkerCommunicationException("down", new ConnectException("refused")));
@@ -124,7 +143,7 @@ class DueRunDispatcherTest {
         Worker w = Worker.builder().id(7L).workerName("w").build();
         when(workerService.getWorkerEntityById(7L)).thenReturn(w);
         var token = java.util.UUID.randomUUID();
-        when(claimService.claimDueRun(anyLong(), any()))
+        when(claimService.claimDueRunForJob(eq(9L), eq(1L), any(), anyBoolean()))
                 .thenReturn(Optional.of(new LeaseClaimService.Claim(1L, token, 1L, 1)));
         when(workerClient.executeJob(any(), any()))
                 .thenThrow(new WorkerCommunicationException("timeout", new SocketTimeoutException("read timed out")));

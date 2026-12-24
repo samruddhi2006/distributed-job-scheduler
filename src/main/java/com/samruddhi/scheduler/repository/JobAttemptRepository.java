@@ -8,7 +8,8 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface JobAttemptRepository extends JpaRepository<JobAttempt, Long> {
+public interface JobAttemptRepository extends JpaRepository<JobAttempt, Long>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<JobAttempt> {
 
     List<JobAttempt> findByRunIdOrderByAttemptNumberAsc(Long runId);
 

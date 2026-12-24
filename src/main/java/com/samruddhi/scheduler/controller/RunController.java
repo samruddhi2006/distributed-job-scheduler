@@ -3,8 +3,10 @@ package com.samruddhi.scheduler.controller;
 import com.samruddhi.scheduler.dto.ApiResponse;
 import com.samruddhi.scheduler.dto.CancelRunResponse;
 import com.samruddhi.scheduler.dto.JobAttemptResponse;
+import com.samruddhi.scheduler.dto.JobAttemptSummary;
 import com.samruddhi.scheduler.dto.JobRunResponse;
 import com.samruddhi.scheduler.dto.PaginatedResponse;
+import com.samruddhi.scheduler.entity.AttemptStatus;
 import com.samruddhi.scheduler.dto.TriggerJobRequest;
 import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.entity.RunStatus;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 @RestController
@@ -110,6 +113,27 @@ public class RunController {
                 .timestamp(LocalDateTime.now()).build());
     }
 
+    /**
+     * Global attempt history (server-paginated). Time range filters completion
+     * time; in-flight attempts always match.
+     */
+    @GetMapping("/attempts")
+    public ResponseEntity<ApiResponse<PaginatedResponse<JobAttemptSummary>>> searchAttempts(
+            @RequestParam(required = false) AttemptStatus status,
+            @RequestParam(required = false) Long jobId,
+            @RequestParam(required = false) Long workerId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        var result = runOpsService.searchAttempts(status, jobId, workerId,
+                from == null ? null : from.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime(),
+                to == null ? null : to.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime(), page, size);
+        return ResponseEntity.ok(ApiResponse.<PaginatedResponse<JobAttemptSummary>>builder()
+                .success(true).message("Attempts fetched successfully")
+                .data(result).timestamp(LocalDateTime.now()).build());
+    }
+
     @GetMapping("/{id}/attempts")
     public ResponseEntity<ApiResponse<List<JobAttemptResponse>>> listAttempts(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.<List<JobAttemptResponse>>builder()
@@ -126,9 +150,11 @@ public class RunController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        // Normalize offsets to UTC instead of silently treating the wall time
+        // as local: ?from=10:00+05:30 must query 04:30Z, not 10:00 local.
         var result = runOpsService.searchRuns(status, jobId, workerId,
-                from == null ? null : from.toLocalDateTime(),
-                to == null ? null : to.toLocalDateTime(), page, size);
+                from == null ? null : from.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime(),
+                to == null ? null : to.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime(), page, size);
         return ResponseEntity.ok(ApiResponse.<PaginatedResponse<JobRunResponse>>builder()
                 .success(true).message("Runs fetched successfully")
                 .data(result).timestamp(LocalDateTime.now()).build());

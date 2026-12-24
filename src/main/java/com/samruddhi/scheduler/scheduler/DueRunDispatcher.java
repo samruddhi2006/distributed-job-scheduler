@@ -5,7 +5,7 @@ import com.samruddhi.scheduler.dto.WorkerJobExecutionRequest;
 import com.samruddhi.scheduler.dto.WorkerJobExecutionResponse;
 import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.entity.JobRun;
-import com.samruddhi.scheduler.entity.RunStatus;
+import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.entity.Worker;
 import com.samruddhi.scheduler.exception.WorkerCommunicationException;
 import com.samruddhi.scheduler.metrics.SchedulerMetrics;
@@ -22,7 +22,6 @@ import org.springframework.stereotype.Component;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
 import java.net.UnknownHostException;
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -76,13 +75,11 @@ public class DueRunDispatcher {
         if (opt.isEmpty()) return false;
         Job job = opt.get().getJob();
 
-        // Overlap policy enforced against OTHER runs: without this, two QUEUED
-        // manual triggers for allowOverlap=false jobs would dispatch concurrently.
-        if (Boolean.FALSE.equals(job.getAllowOverlap())
-                && (runRepository.existsByJobIdAndStatusIn(job.getId(), List.of(RunStatus.RUNNING))
-                    || runRepository.existsByJobIdAndStatusInAndIdNot(job.getId(),
-                            List.of(RunStatus.QUEUED, RunStatus.RUNNING), runId))) {
-            log.debug("Run {} deferred (job {} has another active run, overlap=false)", runId, job.getId());
+        // Eligibility: a paused (or otherwise inactive) job's queued runs wait
+        // instead of burning retry budget against worker-side rejection.
+        // Resume picks them up via their persisted nextAttemptAt.
+        if (job.getStatus() != JobStatus.ACTIVE) {
+            log.debug("Run {} deferred (job {} status={})", runId, job.getId(), job.getStatus());
             return false;
         }
 
@@ -95,9 +92,15 @@ public class DueRunDispatcher {
             return false;
         }
 
-        Optional<LeaseClaimService.Claim> claim = claimService.claimDueRun(runId, worker);
+        // Overlap is enforced atomically inside the claim (job-row lock +
+        // self-excluding re-check), not by a racy pre-check here. A
+        // non-locking exists() check would let two concurrent dispatchers for
+        // different runs of the same allowOverlap=false job both pass and
+        // both claim. See LeaseClaimService#claimDueRunForJob.
+        Optional<LeaseClaimService.Claim> claim = claimService.claimDueRunForJob(
+                job.getId(), runId, worker, Boolean.FALSE.equals(job.getAllowOverlap()));
         if (claim.isEmpty()) {
-            log.debug("Lost claim race for run {}", runId);
+            log.debug("Lost claim/overlap race for run {}", runId);
             return false;
         }
         var c = claim.get();

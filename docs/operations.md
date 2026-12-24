@@ -5,12 +5,17 @@
 Same jar, two profiles: `--spring.profiles.active=scheduler` (`:8080`) and
 `worker` (`:8081`, `WORKER_NAME/HOST/PORT` env). Both share one PostgreSQL.
 Compose reference: `docker-compose.yml` (postgres:16 + scheduler + 2 workers).
-`DISPATCH_MODE=legacy|shadow|durable` (default `legacy`); see `docs/cutover.md`.
+`DISPATCH_MODE=legacy|shadow|durable` (default `durable`); see `docs/cutover.md`.
 
 ## Health signals
 
 - `GET /actuator/health` (open), `/actuator/prometheus` (ADMIN).
-- Key metrics: `scheduler_queue_depth` (QUEUED), RUNNING gauge, `scheduler_runs_created/claimed`, `scheduler_attempts{outcome}`, `scheduler_acks_rejected`, `scheduler_dispatch_send_failures{classification}`, `scheduler_leases_recovered`, `scheduler_misfire_slots_skipped`.
+- `GET /monitoring/summary` (ADMIN): the same queue/worker aggregates in a
+  browser-safe envelope — this is what the dashboard polls, never Prometheus.
+- Key metrics: `scheduler_queue_depth` (QUEUED), `scheduler_queue_oldest_due_age_seconds`
+  (longest-waiting queued run — alert source for dispatch stalls), RUNNING gauge,
+  `scheduler_runs_created/claimed`, `scheduler_attempts{outcome}`, `scheduler_acks_rejected`,
+  `scheduler_dispatch_send_failures{classification}`, `scheduler_leases_recovered`, `scheduler_misfire_slots_skipped`.
 - Logs: scheduler poll/dispatch/claim lines; `AUDIT` logger for job/worker/run mutations (redacted); worker logs carry `traceId` (`job-<id>-run-<id>-attempt-<n>`).
 
 ## Alert thresholds (starting points, tune per workload)
@@ -20,7 +25,7 @@ Compose reference: `docker-compose.yml` (postgres:16 + scheduler + 2 workers).
 | `scheduler_queue_depth` growing for >10 min | >100 or oldest `next_attempt_at` age >15 min | dispatcher stalled / no workers |
 | `scheduler_attempts{outcome="failed"}` rate spike | >5× 1h baseline for 10 min | systemic executor or downstream failure |
 | `scheduler_acks_rejected` rising | >0 sustained | fencing churn — two schedulers fighting or clock skew |
-| `scheduler_leases_recovered` rising | >10/5 min | worker crashes or 60s lease too short for job durations |
+| `scheduler_leases_recovered` rising | >10/5 min | worker crashes or superseded leases (renewal covers healthy long executions, so sustained recovery means real failures) |
 | `scheduler_dispatch_send_failures{classification="ambiguous"}` | any sustained | network flakiness; reconciler load follows |
 | worker `lastHeartbeat` age | >3× timeout (default 90s → 4.5 min) | worker down; monitor marks INACTIVE, selection avoids it |
 | `scheduler_misfire_slots_skipped` jump | >0 after deploy/restart | expected after downtime; investigate if continuous |

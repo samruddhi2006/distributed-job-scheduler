@@ -1,6 +1,7 @@
 package com.samruddhi.scheduler.service;
 
 import com.samruddhi.scheduler.dto.JobExecutionResponse;
+import com.samruddhi.scheduler.dto.PaginatedResponse;
 import com.samruddhi.scheduler.entity.ExecutionStatus;
 import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.entity.JobExecution;
@@ -22,12 +23,22 @@ public class JobExecutionService {
         this.jobExecutionRepository = jobExecutionRepository;
     }
 
-    public List<JobExecutionResponse> getExecutionsByJobId(Long jobId) {
-
-        return jobExecutionRepository.findByJobId(jobId)
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+    /**
+     * Server-paginated legacy history (newest first). Execution tables are
+     * append-heavy; callers must not pull unbounded per-job lists.
+     */
+    public PaginatedResponse<JobExecutionResponse> getExecutionsByJobId(Long jobId, int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("page must be >= 0");
+        if (size < 1 || size > 100) throw new IllegalArgumentException("size must be 1..100");
+        var result = jobExecutionRepository.findByJobId(jobId,
+                org.springframework.data.domain.PageRequest.of(page, size,
+                        org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.DESC, "id")));
+        return PaginatedResponse.<JobExecutionResponse>builder()
+                .items(result.getContent().stream().map(this::mapToResponse).toList())
+                .page(page).size(size)
+                .totalElements(result.getTotalElements()).totalPages(result.getTotalPages())
+                .build();
     }
 
     public JobExecutionResponse getExecutionById(Long id) {
