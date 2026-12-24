@@ -83,7 +83,7 @@ docker compose up -d --build
 **Step 3 — wait for healthy, then prove it.**
 
 ```powershell
-# scheduler API (200 = alive; DB migrated V1→V9 automatically by Flyway)
+# scheduler API (200 = alive; DB migrated V1-V14 automatically by Flyway)
 curl.exe http://localhost:8080/actuator/health
 # dashboard (HTML page)
 curl.exe http://localhost:3000/
@@ -106,6 +106,14 @@ $job = Invoke-RestMethod http://localhost:8080/jobs -Method Post -Headers $h `
   -ContentType application/json `
   -Body '{"name":"health-check","type":"API","scheduleExpression":"0 0 12 25 12 *","status":"ACTIVE","payload":"{\"url\":\"http://scheduler:8080/actuator/health\",\"method\":\"GET\"}"}'
 $job.data.id   # remember this number, e.g. 7
+
+# 1b. one-time / delayed job: fires exactly once, run is persisted immediately
+$once = Invoke-RestMethod http://localhost:8080/jobs -Method Post -Headers $h `
+  -ContentType application/json `
+  -Body '{"name":"one-shot","type":"API","status":"ACTIVE","scheduleType":"ONCE","delay":60,"payload":"{\"url\":\"http://scheduler:8080/actuator/health\",\"method\":\"GET\"}"}'
+$once.data.id; $once.data.runAt; $once.data.publicStatus   # PENDING (fires in ~60 s)
+# cancel it before it fires:
+Invoke-RestMethod "http://localhost:8080/jobs/$($once.data.id)/cancel" -Method Post -Headers $h
 
 # 2. trigger it now (outside its yearly schedule)
 $run = Invoke-RestMethod http://localhost:8080/runs/jobs/7/execute -Method Post -Headers $h `
@@ -173,7 +181,7 @@ Production image is built from `frontend/` (`node:24 build → nginx serve +
 
 | Service | URL | Profile / image | Notes |
 |---|---|---|---|
-| PostgreSQL 16 | `localhost:5432` (override: `DJS_PG_HOST_PORT` in `.env`, e.g. `55432` when a native service owns 5432) | `postgres:16`, volume `pgdata` | Flyway migrates V1→V9 on boot |
+| PostgreSQL 16 | `localhost:5432` (override: `DJS_PG_HOST_PORT` in `.env`, e.g. `55432` when a native service owns 5432) | `postgres:16`, volume `pgdata` | Flyway migrates V1-V13 on boot |
 | scheduler | `localhost:8080` | same jar, `scheduler` | REST API + polls + reconciler |
 | worker-1 | `localhost:8081` | same jar, `worker` | executes jobs |
 | worker-2 | `localhost:8082`→8081 | same jar, `worker` | second capacity + failover target |
@@ -197,7 +205,7 @@ Run in this order; every line must pass:
 # 2. frontend: lint + unit + production build
 cd frontend; npm run lint; npm test; npm run build; cd ..
 
-# 3. whole system fresh (also proves V1→V9 migrations on an empty DB)
+# 3. whole system fresh (also proves V1-V13 migrations on an empty DB)
 docker compose down -v
 docker compose up -d --build
 # wait for: curl.exe http://localhost:8080/actuator/health  → 200
@@ -255,6 +263,9 @@ Invoke-RestMethod http://localhost:8080/runs/<id>/retry -Method Post -Headers $h
 
 # rerun as a brand-new logical run (source untouched)
 Invoke-RestMethod http://localhost:8080/runs/<id>/rerun -Method Post -Headers $h
+
+# cancel a whole job (pauses it, durably cancels QUEUED runs, signals RUNNING)
+Invoke-RestMethod http://localhost:8080/jobs/<id>/cancel -Method Post -Headers $h
 
 # cancel (QUEUED stops now; RUNNING converges — side effects may still finish)
 Invoke-RestMethod http://localhost:8080/runs/<id>/cancel -Method Post -Headers $h

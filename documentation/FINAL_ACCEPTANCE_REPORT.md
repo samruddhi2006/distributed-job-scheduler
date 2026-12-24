@@ -43,7 +43,7 @@
 | Scheduler dispatch mechanism | PASS | Runs created and cycled through QUEUED→dispatch→attempt→QUEUED (retries) |
 | Run attempt history accessible | PASS | `GET /api/runs/attempts?jobId=29` → 7 attempts across runs 31, 34 |
 | Failure reasons documented | PASS | `Host not in allowlist: httpbin.org`, `API job payload must contain url` |
-| Worker execution | PARTIAL | httpbin.org previously blocked; now in allowlist; API payload validation added. Only PASS if real run was executed and persisted result + attempt history inspected. Adding httpbin.org to allowlist proves only configuration, not execution. |
+| Worker execution | PARTIAL | Worker HTTP allowlist defaults to `scheduler` only in production; `httpbin.org` may be added via `WORKER_HTTP_ALLOWLIST` env var for development API job execution. Only PASS if real run was executed and persisted result + attempt history inspected. Adding httpbin.org to allowlist proves only configuration, not execution. |
 
 ### 1.5 Database Persistence
 
@@ -75,9 +75,9 @@
 
 | Configuration | Status | Details |
 |---------------|--------|---------|
-| `WORKER_HTTP_ALLOWLIST` setting | FIXED | Updated from `scheduler` to `scheduler,httpbin.org` in `docker-compose.yml` |
-| Worker containers restarted | COMPLETE | worker-1 and worker-2 restarted with new allowlist |
-| Allowlist format | VERIFIED | Comma-separated: `${WORKER_HTTP_ALLOWLIST:-scheduler,httpbin.org}` |
+| `WORKER_HTTP_ALLOWLIST` setting | FIXED | Production defaults to `scheduler` only; `httpbin.org` may be added via `WORKER_HTTP_ALLOWLIST` env var for development API job execution |
+| Worker containers restarted | COMPLETE | Workers restarted with allowlist configuration |
+| Allowlist format | VERIFIED | Comma-separated: `${WORKER_HTTP_ALLOWLIST:-scheduler}` in production; extend with `httpbin.org` for development only |
 
 ### 1.8 Idempotency
 

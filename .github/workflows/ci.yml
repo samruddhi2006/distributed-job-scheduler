@@ -94,7 +94,7 @@ jobs:
       - name: Integration tests (Testcontainers, needs Docker)
         # Run only when the runner supports Docker-in-the-runner.
         # Testcontainers integration tests self-skip unless -Dci.it=true.
-        run: ./mvnw -B test
+        run: ./mvnw -B test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dspring.datasource.username=ci_user -Dspring.datasource.password=ci_test_password
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
 
