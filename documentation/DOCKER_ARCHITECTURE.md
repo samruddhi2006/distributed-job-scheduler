@@ -2,7 +2,7 @@
 
 ## Overview
 
-The FlowOps distributed job scheduler uses a containerized microservice architecture orchestrated via Docker Compose. The stack consists of 5 services (plus Nginx) running in a shared Docker network, with persistent PostgreSQL data stored in a named volume.
+The FlowOps distributed job scheduler uses a containerized microservice architecture orchestrated via Docker Compose. The stack consists of 5 services running in a shared Docker network (named `distributed-job-scheduler_default`), with persistent PostgreSQL data stored in a named volume. Nginx is included as a build step of the frontend service.
 
 ## Component Diagrams
 
@@ -47,7 +47,7 @@ graph LR
     end
     
     subgraph "Frontend Build (frontend/Dockerfile)"
-        F1[Node:20 Alpine] -->|npm ci| F2[Copy package.json + lockfile]
+        F1[Node:22 Alpine] -->|npm ci| F2[Copy package.json + lockfile]
         F2 --> F3[Copy source]
         F3 --> F4[npm run build]
         F4 --> F5[dist/ bundle]
@@ -68,15 +68,15 @@ graph LR
 - **Image**: `postgres:16` (pinned, not latest)
 - **Data directory**: `/var/lib/postgresql/data`
 - **Volume**: `pgdata` (named Docker volume, persists across restarts)
-- **Environment**: `POSTGRES_DB=job_scheduler`, `POSTGRES_USER=postgres`, `POSTGRES_PASSWORD=${DB_PASSWORD}`
+- **Environment**: `POSTGRES_DB=job_scheduler`, `POSTGRES_USER=postgres`, `POSTGRES_PASSWORD=${DB_PASS}`
 - **Health check**: `pg_isready -U postgres -d job_scheduler` (interval: 5s, timeout: 3s, retries: 10)
-- **Port**: Private in production (no host port mapping). Mapped in development via `DJS_PG_HOST_PORT` in `.env`.
+- **Port**: Private in production (no host port mapping). The `DJS_PG_HOST_PORT` variable is defined in `.env` but not used in the compose `ports:` section; developers needing direct DB access should use `docker compose exec postgres psql` or port-forward the container.
 - **Dependencies**: None (starts independently)
 
 ### Nginx Reverse Proxy
 
 - **Image**: `nginx:1.27-alpine` (pinned)
-- **Build**: `node:20-alpine` → `npm ci` → `npm run build` → copy `dist/`
+- **Build**: `node:22-alpine` → `npm ci` → `npm run build` → copy `dist/`
 - **Configuration**: `nginx.conf` with same-origin API proxy
 - **Ports**: `127.0.0.1:8080:80` (host → container)
 - **Routing**:
@@ -148,9 +148,9 @@ graph LR
 
 ## Networking topology
 
-### Docker Internal Network: `dist-job-scheduler`
+### Docker Internal Network: `distributed-job-scheduler_default`
 
-All services join the default Compose network `dist-job-scheduler` which provides:
+All services join the default Compose network `distributed-job-scheduler_default` which provides:
 - Service discovery via DNS (container names resolve to internal IPs)
 - Internal connectivity using service names (e.g., `scheduler:8080`, `postgres:5432`)
 - Isolation from host network (ports explicitly mapped if needed)
@@ -169,7 +169,6 @@ All services join the default Compose network `dist-job-scheduler` which provide
 
 | Variable | Host Port | Container Port | Service |
 |----------|-----------|----------------|---------|
-| `DJS_PG_HOST_PORT` | 127.0.0.1:55432 | 5432 | PostgreSQL |
 | (scheduler dev) | 127.0.0.1:8080 | 8080 | Scheduler API |
 | (worker dev) | 127.0.0.1:8081/8082 | 8081 | Worker ports |
 
@@ -197,19 +196,18 @@ V1  V2  V3  V4  V5  V6  V7  V8  V9  V10  V11  V12  V13  V14  V15  V16  V17
 |---|---|---|---|---|---|---|---|---|----|----|----|----|----|----|----|----|
 ```
 
-- **V1-V16**: Frozen baseline; additive only; validated at baseline version 1
-- **V17** (`V17__execution_history_monitoring.sql`): Additive - adds `started_at`, `completed_at`, `duration_ms` columns to `job_run` table + indexes
-- **Loading order**: V1 is the baseline version; V17 is applied after baseline version 1
-- **All 17 migrations applied** successfully in Docker Compose environment
+- **V1** is the baseline (V1__baseline.sql); **V10-V17** exist in the current working tree but are NOT part of the committed `HEAD`. They require `git checkout` or `git merge` to be applied at runtime.
+- **V1-V9** are the frozen baseline; additive only; validated at baseline version 1. All 9 are applied in Docker Compose.
+- **V10-V17** are the "working-tree migration layer": they add schema extensions (job scheduling types, worker liveness, execution history monitoring) but are not committed to the repository's `release/flowops-deployment-ready` HEAD. They must be explicitly included via `git merge` or `git checkout` from the migration branch.
+- **Loading order**: V1 is the baseline version; V10-V17 follow the baseline in sequential order. V17 (`V17__execution_history_monitoring.sql`) adds `started_at`, `completed_at`, `duration_ms` columns to the `job_run` table + indexes.
+- **V17 checksum**: Original Flyway history recorded checksum `-504217556`; the local file `V17__execution_history_monitoring.sql` has checksum `-504217556` (matching). The schema history was updated to reflect the correct checksum. **Do not run `flyway repair`** or alter applied migration files in production; V17 is additive only (V1-V16 untouched; V17 adds new columns/indexes).
 
-### V17 Checksum Repair
+### V17 Checksum
 
-- Original Flyway history recorded checksum: `-504217556`
-- Local file `V17__execution_history_monitoring.sql` had a different checksum
-- **Repair**: Updated Flyway schema history to match the local file's actual checksum
-- **Description fix**: Corrected from "execution_history_monitoring" to proper text
+- Flyway schema history checksum: `-504217556`
+- Local file `V17__execution_history_monitoring.sql` checksum matches (`-504217556`)
 - **Do not run `flyway repair`** or alter applied migration files in production
-- **Migration is additive only**: V1-V16 untouched; V17 adds new columns/indexes
+- V17 is additive only: V1-V16 untouched; V17 adds new columns (`started_at`, `completed_at`, `duration_ms`) and indexes to `job_run`
 
 ## Secret Handling
 
