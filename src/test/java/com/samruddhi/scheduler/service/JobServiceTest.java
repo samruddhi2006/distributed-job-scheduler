@@ -14,7 +14,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,6 +33,8 @@ class JobServiceTest {
     @Mock JobExecutionRepository jobExecutionRepository;
     @Mock JobRunRepository jobRunRepository;
     @Mock AuditService audit;
+    @org.mockito.Spy com.samruddhi.scheduler.scheduler.OccurrenceKeyGenerator keys =
+            new com.samruddhi.scheduler.scheduler.OccurrenceKeyGenerator();
 
     @InjectMocks JobService service;
 
@@ -134,5 +141,35 @@ class JobServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.updateJob(9L, request));
         verify(jobRepository, never()).save(any());
+    }
+
+    @Test
+    void listJobsHonoursAllowListedSortAndDirection() {
+        when(jobRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(job())));
+        var pageable = org.mockito.ArgumentCaptor.forClass(Pageable.class);
+
+        service.listJobs(null, null, null, null, null, 0, 10, "name", Sort.Direction.DESC);
+
+        verify(jobRepository).findAll(any(Specification.class), pageable.capture());
+        Sort.Order primary = pageable.getValue().getSort().getOrderFor("name");
+        assertNotNull(primary);
+        assertEquals(Sort.Direction.DESC, primary.getDirection());
+        // Deterministic tie-break by id is always appended.
+        assertNotNull(pageable.getValue().getSort().getOrderFor("id"));
+    }
+
+    @Test
+    void listJobsFallsBackToIdForUnknownSortProperty() {
+        when(jobRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+        var pageable = org.mockito.ArgumentCaptor.forClass(Pageable.class);
+
+        service.listJobs(null, null, null, null, null, 0, 10, "secretColumn", null);
+
+        verify(jobRepository).findAll(any(Specification.class), pageable.capture());
+        assertEquals("id", pageable.getValue().getSort().iterator().next().getProperty());
+        assertEquals(Sort.Direction.ASC,
+                pageable.getValue().getSort().iterator().next().getDirection());
     }
 }

@@ -87,4 +87,21 @@ class WorkerControllerTest {
                     .andExpect(jsonPath("$.success").value(false));
         }
     }
+
+    @Test
+    void enableDisableAndDrainAreExposed() throws Exception {
+        when(workerService.enableWorker(7L)).thenReturn(worker());
+        when(workerService.disableWorker(7L)).thenReturn(worker());
+        when(workerService.drainWorker(7L)).thenReturn(worker());
+
+        mockMvc.perform(post("/workers/7/enable").header("Authorization", BASIC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enabled").value(true));
+        mockMvc.perform(post("/workers/7/disable").header("Authorization", BASIC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+        mockMvc.perform(post("/workers/7/drain").header("Authorization", BASIC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+    }
 }

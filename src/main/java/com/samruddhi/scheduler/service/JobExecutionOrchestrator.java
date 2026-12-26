@@ -4,9 +4,11 @@ import com.samruddhi.scheduler.client.WorkerClient;
 import com.samruddhi.scheduler.dto.JobExecutionResponse;
 import com.samruddhi.scheduler.dto.WorkerJobExecutionRequest;
 import com.samruddhi.scheduler.dto.WorkerJobExecutionResponse;
+import com.samruddhi.scheduler.dto.WorkerResponse;
 import com.samruddhi.scheduler.entity.Job;
 import com.samruddhi.scheduler.entity.Worker;
 import com.samruddhi.scheduler.repository.JobRepository;
+import com.samruddhi.scheduler.service.WorkerSelectionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -23,17 +25,20 @@ public class JobExecutionOrchestrator {
     private final JobRepository jobRepository;
     private final RetryService retryService;
     private final WorkerClient workerClient;
+    private final WorkerSelectionService workerSelectionService;
 
     public JobExecutionOrchestrator(
             JobExecutionService jobExecutionService,
             JobRepository jobRepository,
             RetryService retryService,
-            WorkerClient workerClient
+            WorkerClient workerClient,
+            WorkerSelectionService workerSelectionService
     ) {
         this.jobExecutionService = jobExecutionService;
         this.jobRepository = jobRepository;
         this.retryService = retryService;
         this.workerClient = workerClient;
+        this.workerSelectionService = workerSelectionService;
     }
 
     public void execute(
@@ -53,44 +58,71 @@ public class JobExecutionOrchestrator {
                         worker
                 );
 
+        log.info(
+                "Created execution {} for job {} on worker {}",
+                execution.getId(),
+                job.getName(),
+                worker.getWorkerName()
+        );
+
         executeWithRetry(
                 job,
                 execution,
                 worker
         );
     }
-
-    private void executeWithRetry(
+private void executeWithRetry(
             Job job,
             JobExecutionResponse execution,
             Worker worker
     ) {
 
+        Long excludedWorkerId = worker.getId();
+
+        WorkerResponse selectedWorkerResponse = workerSelectionService.selectWorker(
+                job.getType(), excludedWorkerId
+        );
+
+        // Convert WorkerResponse DTO to Worker entity (fields are compatible)
+        Worker selectedWorker = Worker.builder()
+                .id(selectedWorkerResponse.getId())
+                .workerName(selectedWorkerResponse.getWorkerName())
+                .host(selectedWorkerResponse.getHost())
+                .port(selectedWorkerResponse.getPort())
+                .status(selectedWorkerResponse.getStatus())
+                .capabilities(selectedWorkerResponse.getCapabilities())
+                .softwareVersion(selectedWorkerResponse.getSoftwareVersion())
+                .maxConcurrency(selectedWorkerResponse.getMaxConcurrency())
+                .build();
+
+        log.info(
+                "Sending job {} execution {} attempt {} retry {} to worker {} at {}:{}, excluding failed worker {}",
+                job.getName(),
+                execution.getId(),
+                execution.getAttemptNumber(),
+                execution.getRetryCount(),
+                selectedWorker.getWorkerName(),
+                selectedWorker.getHost(),
+                selectedWorker.getPort(),
+                worker.getWorkerName()
+        );
+
+
+        WorkerJobExecutionRequest request =
+                WorkerJobExecutionRequest.builder()
+                        .jobId(job.getId())
+                        .executionId(execution.getId())
+                        .build();
+
+
         try {
-
-            WorkerJobExecutionRequest request =
-                    WorkerJobExecutionRequest.builder()
-                            .jobId(job.getId())
-                            .executionId(execution.getId())
-                            .build();
-
-
-            log.info(
-                    "Sending job {} execution {} attempt {} retry {} to worker {} at {}:{}",
-                    job.getName(),
-                    execution.getId(),
-                    execution.getAttemptNumber(),
-                    execution.getRetryCount(),
-                    worker.getWorkerName(),
-                    worker.getHost(),
-                    worker.getPort()
-            );
 
             WorkerJobExecutionResponse response =
                     workerClient.executeJob(
-                            worker,
+                            selectedWorker,
                             request
                     );
+
 
             if (response == null || !response.isSuccess()) {
 
@@ -114,7 +146,7 @@ public class JobExecutionOrchestrator {
             log.info(
                     "Job completed successfully: {} on worker {}",
                     job.getName(),
-                    worker.getWorkerName()
+                    selectedWorker.getWorkerName()
             );
 
         } catch (Exception exception) {
@@ -122,7 +154,7 @@ public class JobExecutionOrchestrator {
             handleFailure(
                     job,
                     execution,
-                    worker,
+                    selectedWorker,
                     exception
             );
         }

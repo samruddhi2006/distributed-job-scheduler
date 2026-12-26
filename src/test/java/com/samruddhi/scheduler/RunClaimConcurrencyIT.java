@@ -7,6 +7,7 @@ import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.entity.JobType;
 import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.entity.Worker;
+import com.samruddhi.scheduler.entity.WorkerLiveness;
 import com.samruddhi.scheduler.entity.WorkerStatus;
 import com.samruddhi.scheduler.repository.JobAttemptRepository;
 import com.samruddhi.scheduler.repository.JobRepository;
@@ -88,7 +89,8 @@ class RunClaimConcurrencyIT {
                 .maxRetries(3).retryDelaySeconds(1).timezone("UTC").build());
         worker = workerRepository.save(Worker.builder()
                 .workerName("it-worker-" + UUID.randomUUID()).host("localhost").port(8081)
-                .status(WorkerStatus.ACTIVE).build());
+                .status(WorkerStatus.ACTIVE).enabled(true).draining(false)
+                .liveness(WorkerLiveness.ONLINE).build());
     }
 
     @Test
@@ -183,6 +185,26 @@ class RunClaimConcurrencyIT {
         assertEquals(middle.getId(), page.get(1).getId());
     }
 
+    @Test
+    void priorityBreaksTiesAmongRunsDueAtTheSameInstant() {
+        Job low = jobRepository.save(Job.builder().name("low-" + UUID.randomUUID())
+                .type(JobType.API).scheduleExpression("0 * * * * *").status(JobStatus.ACTIVE)
+                .maxRetries(0).retryDelaySeconds(1).timezone("UTC").priority(1).build());
+        Job high = jobRepository.save(Job.builder().name("high-" + UUID.randomUUID())
+                .type(JobType.API).scheduleExpression("0 * * * * *").status(JobStatus.ACTIVE)
+                .maxRetries(0).retryDelaySeconds(1).timezone("UTC").priority(9).build());
+        JobRun lowRun = runService.getOrCreateRun(low, "cron:UTC:20260103T000000", 1);
+        JobRun highRun = runService.getOrCreateRun(high, "cron:UTC:20260103T000000", 1);
+        java.time.LocalDateTime sameDeadline = java.time.LocalDateTime.now().minusMinutes(5);
+        setNextAttemptAt(lowRun.getId(), sameDeadline);
+        setNextAttemptAt(highRun.getId(), sameDeadline);
+
+        List<JobRun> page = runService.dueRetries(java.time.LocalDateTime.now(), 10);
+
+        assertEquals(highRun.getId(), page.get(0).getId(),
+                "higher priority value must dispatch first when deadlines tie");
+    }
+
     private void setNextAttemptAt(Long runId, java.time.LocalDateTime at) {
         JobRun run = runRepository.findById(runId).orElseThrow();
         run.setNextAttemptAt(at);
@@ -268,7 +290,8 @@ class RunClaimConcurrencyIT {
         // A different worker picks it up and completes it.
         Worker workerB = workerRepository.save(Worker.builder()
                 .workerName("it-worker-b-" + UUID.randomUUID()).host("localhost").port(8082)
-                .status(WorkerStatus.ACTIVE).build());
+                .status(WorkerStatus.ACTIVE).enabled(true).draining(false)
+                .liveness(WorkerLiveness.ONLINE).build());
         var second = claimService.claimDueRun(run.getId(), workerB).orElseThrow();
         assertNotEquals(first.leaseToken(), second.leaseToken());
         runService.recordAttemptResult(run.getId(), workerB, second.leaseToken(), second.fencing(),
@@ -345,7 +368,7 @@ class RunClaimConcurrencyIT {
             }
         }
         JobRun done = runRepository.findById(run.getId()).orElseThrow();
-        assertEquals(RunStatus.FAILED, done.getStatus());
+        assertEquals(RunStatus.EXHAUSTED, done.getStatus());
         assertNull(done.getNextAttemptAt());
         assertEquals(2, attemptRepository.findByRunIdOrderByAttemptNumberAsc(run.getId()).size());
         // Nothing left to claim or poll: the run is out of the due set forever.

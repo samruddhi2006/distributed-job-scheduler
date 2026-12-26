@@ -133,4 +133,49 @@ public class WorkerController {
 
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/{id}/drain")
+    public ResponseEntity<ApiResponse<WorkerResponse>> drainWorker(
+            @PathVariable Long id) {
+
+        ApiResponse<WorkerResponse> response =
+                ApiResponse.<WorkerResponse>builder()
+                        .success(true)
+                        .message("Worker draining")
+                        .data(workerService.drainWorker(id))
+                        .timestamp(LocalDateTime.now())
+                        .build();
+
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{id}/enable")
+    public ResponseEntity<ApiResponse<WorkerResponse>> enableWorker(
+            @PathVariable Long id) {
+
+        ApiResponse<WorkerResponse> response =
+                ApiResponse.<WorkerResponse>builder()
+                        .success(true)
+                        .message("Worker enabled")
+                        .data(workerService.enableWorker(id))
+                        .timestamp(LocalDateTime.now())
+                        .build();
+
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{id}/disable")
+    public ResponseEntity<ApiResponse<WorkerResponse>> disableWorker(
+            @PathVariable Long id) {
+
+        ApiResponse<WorkerResponse> response =
+                ApiResponse.<WorkerResponse>builder()
+                        .success(true)
+                        .message("Worker disabled")
+                        .data(workerService.disableWorker(id))
+                        .timestamp(LocalDateTime.now())
+                        .build();
+
+        return ResponseEntity.ok(response);
+    }
 }
