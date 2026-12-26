@@ -25,7 +25,7 @@ export default function Signup() {
     setError(null)
     // Successful signup signs you straight in (the response carries a token).
     try {
-      await signup(username, password)
+      await signup({ username, password })
       navigate('/', { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Signup failed.')

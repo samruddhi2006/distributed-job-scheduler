@@ -44,7 +44,7 @@ describe('Signup page', () => {
     fill('alice', 'Passw0rd!', 'Passw0rd!')
     fireEvent.click(screen.getByRole('button', { name: /create account/i }))
 
-    await waitFor(() => expect(signupMock).toHaveBeenCalledWith('alice', 'Passw0rd!'))
+    await waitFor(() => expect(signupMock).toHaveBeenCalledWith({ username: 'alice', password: 'Passw0rd!' }))
     expect(await screen.findByText('HOME')).toBeInTheDocument()
   })
 

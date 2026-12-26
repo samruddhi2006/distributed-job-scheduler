@@ -29,6 +29,25 @@ export default function Workers() {
     queryFn: () => workersApi.list({ search: debounced || undefined, status: status || undefined, page, size: pageSize }),
     refetchInterval: refreshMs,
   })
+  function refresh(msg: string) {
+    toast.push('ok', msg)
+    void qc.invalidateQueries({ queryKey: ['workers'] })
+  }
+  const enable = useMutation({
+    mutationFn: (id: number) => workersApi.enable(id),
+    onSuccess: () => refresh('Worker enabled.'),
+    onError: (e: unknown) => toast.push('bad', e instanceof Error ? e.message : 'Enable failed.'),
+  })
+  const disable = useMutation({
+    mutationFn: (id: number) => workersApi.disable(id),
+    onSuccess: () => refresh('Worker disabled.'),
+    onError: (e: unknown) => toast.push('bad', e instanceof Error ? e.message : 'Disable failed.'),
+  })
+  const drain = useMutation({
+    mutationFn: (id: number) => workersApi.drain(id),
+    onSuccess: () => refresh('Worker draining.'),
+    onError: (e: unknown) => toast.push('bad', e instanceof Error ? e.message : 'Drain failed.'),
+  })
   const off = useMutation({
     mutationFn: (id: number) => workersApi.deregister(id),
     onSuccess: () => {
@@ -55,21 +74,32 @@ export default function Workers() {
         workers.data.items.length === 0 ? <Empty title="No workers found" /> : (
           <>
             <div className="tablewrap"><table className="grid">
-              <thead><tr><th>Name</th><th>Endpoint</th><th>Status</th><th>Heartbeat</th><th>Health</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Name</th><th>Endpoint</th><th>Status</th><th>Liveness</th><th>Heartbeat</th><th>Capacity</th><th>Actions</th></tr></thead>
               <tbody>{workers.data.items.map((w) => {
                 const health = heartbeatHealth(w.lastHeartbeat)
+                const liveness = w.liveness ?? (health === 'stale' ? 'STALE' : w.status === 'ACTIVE' ? 'ONLINE' : 'OFFLINE')
+                const livenessText = liveness === 'ONLINE' ? '● ONLINE' : liveness === 'OFFLINE' ? '✕ OFFLINE' : `⚠ ${liveness}`
+                const age = w.heartbeatAgeSeconds == null ? fmtRelative(w.lastHeartbeat) : `${w.heartbeatAgeSeconds}s ago`
                 return (
                   <tr key={w.id}>
                     <td><Link to={`/workers/${w.id}`}>{w.workerName}</Link></td>
                     <td className="mono">{w.host}:{w.port}</td>
                     <td><Badge value={w.status} /></td>
-                    <td>{fmtRelative(w.lastHeartbeat)}</td>
-                    <td>{w.status === 'ACTIVE' && health === 'stale'
-                      ? <span className="health-tag stale">⚠ stale — not claiming new leases</span>
-                      : <span className={`health-tag ${health}`}>● {health}</span>}</td>
+                    <td>{livenessText}</td>
+                    <td>{age}</td>
+                    <td>{w.maxConcurrency == null ? '∞' : w.maxConcurrency}</td>
                     <td>
                       <Link className="btn sm" to={`/workers/${w.id}`}>View</Link>{' '}
                       <Link className="btn sm" to={`/runs?workerId=${w.id}`}>Runs</Link>{' '}
+                      {isAdmin && w.enabled !== false && !w.draining && (
+                        <button className="btn sm" onClick={() => drain.mutate(w.id)}>Drain</button>
+                      )}{' '}
+                      {isAdmin && w.enabled !== false && (
+                        <button className="btn sm" onClick={() => disable.mutate(w.id)}>Disable</button>
+                      )}{' '}
+                      {isAdmin && w.enabled === false && (
+                        <button className="btn sm" onClick={() => enable.mutate(w.id)}>Enable</button>
+                      )}{' '}
                       {isAdmin && w.status !== 'OFFLINE' && (
                         <button className="btn sm danger" onClick={() => setDeregister(w.id)}>Deregister</button>
                       )}

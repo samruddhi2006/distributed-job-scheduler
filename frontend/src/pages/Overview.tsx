@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { monitoringApi, runsApi } from '../lib/api/resources'
@@ -8,30 +9,28 @@ import { Donut, TrendChart } from '../components/charts'
 import { CancelIcon, CheckIcon, ClockIcon, JobsIcon, PlayIcon, WorkersIcon } from '../components/icons'
 import { useAuth } from '../lib/auth'
 import { fmtDuration, fmtRelative, fmtTime } from '../lib/format'
+import {
+  DEFAULT_EXECUTION_WINDOW, EXECUTION_WINDOWS, windowLabel, type ExecutionWindow,
+} from '../lib/timeWindows'
 import type { RunStatus } from '../lib/api/types'
 
 const RUN_COLOR: Record<RunStatus, string> = {
   SUCCEEDED: 'var(--ok)', RUNNING: 'var(--info)', QUEUED: 'var(--neutral)',
-  FAILED: 'var(--bad)', CANCELLED: 'var(--warn)',
-}
-
-// Bucket recent runs into hourly throughput columns (real server data only).
-function hourlyBuckets(hours = 8) {
-  const now = new Date()
-  const buckets = Array.from({ length: hours }, (_, i) => {
-    const d = new Date(now.getTime() - (hours - 1 - i) * 3600_000)
-    return { key: d.toISOString().slice(0, 13), label: `${String(d.getUTCHours()).padStart(2, '0')}:00`, ok: 0, bad: 0, warn: 0 }
-  })
-  const byKey = new Map(buckets.map((b) => [b.key, b]))
-  return { buckets, byKey }
+  FAILED: 'var(--bad)', EXHAUSTED: 'var(--bad)', CANCELLED: 'var(--warn)',
 }
 
 export default function Overview() {
   const { isAdmin } = useAuth()
   const { refreshMs } = usePrefs()
+  const [window, setWindow] = useState<ExecutionWindow>(DEFAULT_EXECUTION_WINDOW)
   const summary = useQuery({
     queryKey: ['monitoring', 'summary'],
     queryFn: monitoringApi.summary,
+    refetchInterval: refreshMs,
+  })
+  const executions = useQuery({
+    queryKey: ['monitoring', 'executions', window],
+    queryFn: () => monitoringApi.executions(window),
     refetchInterval: refreshMs,
   })
   const recent = useQuery({
@@ -39,35 +38,29 @@ export default function Overview() {
     queryFn: () => runsApi.search({ page: 0, size: 8 }),
     refetchInterval: refreshMs,
   })
-  const sample = useQuery({
-    queryKey: ['runs', 'recent', 60],
-    queryFn: () => runsApi.search({ page: 0, size: 60 }),
-    refetchInterval: refreshMs,
-  })
 
   if (summary.isPending) return <Loading label="Loading overview" />
   if (summary.isError) return <ErrorState error={summary.error} onRetry={() => summary.refetch()} />
   const s = summary.data
   const r = (k: string) => s.runsByStatus[k] ?? 0
-  const finished = r('SUCCEEDED') + r('FAILED')
+  const finished = r('SUCCEEDED') + r('FAILED') + r('EXHAUSTED')
   const successRate = finished > 0 ? Math.round((r('SUCCEEDED') / finished) * 100) : null
   const totalRuns = Object.values(s.runsByStatus).reduce((a, b) => a + b, 0)
-  const workers = s.workersActive + s.workersInactive + s.workersOffline
+  const workers = s.workersActive + s.workersInactive + s.workersDraining + s.workersOffline
 
-  const { buckets, byKey } = hourlyBuckets()
-  for (const run of sample.data?.items ?? []) {
-    const b = byKey.get((run.createdAt ?? '').slice(0, 13))
-    if (!b) continue
-    if (run.status === 'SUCCEEDED') b.ok++
-    else if (run.status === 'FAILED') b.bad++
-    else b.warn++
-  }
+  const trendPoints = (executions.data ?? []).map((b) => ({
+    label: b.key.length >= 13 ? `${b.key.slice(11, 13)}:00` : b.key,
+    ok: b.ok,
+    bad: b.bad,
+    warn: b.warn,
+  }))
 
   const outcomes = [
     { label: 'Succeeded', value: r('SUCCEEDED'), color: RUN_COLOR.SUCCEEDED },
     { label: 'Running', value: r('RUNNING'), color: RUN_COLOR.RUNNING },
     { label: 'Queued', value: r('QUEUED'), color: RUN_COLOR.QUEUED },
     { label: 'Failed', value: r('FAILED'), color: RUN_COLOR.FAILED },
+    { label: 'Exhausted', value: r('EXHAUSTED'), color: RUN_COLOR.EXHAUSTED },
     { label: 'Cancelled', value: r('CANCELLED'), color: RUN_COLOR.CANCELLED },
   ]
   const queueHealthy = s.oldestDueAgeSeconds <= 900
@@ -103,10 +96,10 @@ export default function Overview() {
           <span className="ico" aria-hidden><CheckIcon /></span>
           <div className="v">{r('SUCCEEDED')}</div><div className="k">Succeeded</div>
           <div className="sub">{successRate == null ? 'no finished runs' : `${successRate}% success rate`}</div></div>
-        <div className={`stat ${r('FAILED') > 0 ? 'bad' : ''}`}>
+        <div className={`stat ${r('FAILED') + r('EXHAUSTED') > 0 ? 'bad' : ''}`}>
           <span className="ico" aria-hidden><CancelIcon /></span>
-          <div className="v">{r('FAILED')}</div><div className="k">Failed</div>
-          <div className="sub">{r('FAILED') > 0 ? 'needs investigation' : 'none'}</div></div>
+          <div className="v">{r('FAILED') + r('EXHAUSTED')}</div><div className="k">Failed</div>
+          <div className="sub">{r('FAILED') + r('EXHAUSTED') > 0 ? `${r('EXHAUSTED')} exhausted` : 'none'}</div></div>
         <div className={`stat ${heartbeatsHealthy ? 'ok' : 'bad'}`}>
           <span className="ico" aria-hidden><WorkersIcon /></span>
           <div className="v">{s.workersActive}<span style={{ fontSize: 15, color: 'var(--ink-soft)' }}>/{workers}</span></div>
@@ -116,13 +109,29 @@ export default function Overview() {
 
       <div className="split">
         <div className="card">
-          <h3>Execution throughput <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>last 8 hours · {totalRuns} runs all-time</span></h3>
-          <TrendChart points={buckets} />
+          <div className="flex-between">
+            <h3>Execution throughput <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>{totalRuns} runs all-time</span></h3>
+            <select
+              aria-label="Execution window"
+              value={window}
+              onChange={(e) => setWindow(e.target.value as ExecutionWindow)}
+            >
+              {EXECUTION_WINDOWS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
+            </select>
+          </div>
+          {executions.isPending ? <Loading label="Loading execution trends" /> :
+            executions.isError ? <ErrorState error={executions.error} onRetry={() => executions.refetch()} /> :
+              trendPoints.length === 0 ? (
+                <p className="muted">No completed runs in {windowLabel(window).toLowerCase()}.</p>
+              ) : <TrendChart points={trendPoints} />}
           <div className="legend">
             <span><i style={{ background: 'var(--ok)' }} />Succeeded</span>
-            <span><i style={{ background: 'var(--warn)' }} />Pending / running</span>
+            <span><i style={{ background: 'var(--warn)' }} />Cancelled</span>
             <span><i style={{ background: 'var(--bad)' }} />Failed</span>
           </div>
+          <p className="muted" style={{ marginBottom: 0, fontSize: 12 }}>
+            Source: <span className="mono">GET /monitoring/executions?window={window}</span>
+          </p>
         </div>
         <div className="card">
           <h3>Run outcomes</h3>
@@ -169,14 +178,32 @@ export default function Overview() {
           <div className="meter" aria-hidden>
             <span className={heartbeatsHealthy ? 'ok' : 'bad'} style={{ width: `${Math.min(100, (s.maxHeartbeatAgeSeconds / 90) * 100)}%` }} />
           </div>
-          <div className="metric-row" style={{ marginTop: 10 }}><span>Workers active / inactive / offline</span>
-            <span className="v">{s.workersActive} / {s.workersInactive} / {s.workersOffline}</span></div>
+          <div className="metric-row" style={{ marginTop: 10 }}><span>Workers active / inactive / draining / offline</span>
+            <span className="v">{s.workersActive} / {s.workersInactive} / {s.workersDraining} / {s.workersOffline}</span></div>
           <div className="metric-row"><span>Uptime</span>
             <span className="v">{fmtDuration(s.uptimeMillis)}</span></div>
           <p className="muted" style={{ marginBottom: 0 }}>
             Source: authenticated <span className="mono">GET /monitoring/summary</span> — sanitized aggregates, refreshed {fmtRelative(s.serverTime)}.
           </p>
         </div>
+      </div>
+
+      {/* Retry and failure summary — all values server-derived from durable run rows. */}
+      <div className="card" style={{ marginTop: 20 }}>
+        <h3>Retry &amp; failure summary</h3>
+        <div className="metric-row"><span>Retrying runs (queued, awaiting next attempt)</span>
+          <span className="v">{s.retryingRuns}</span></div>
+        <div className="metric-row"><span>Pending runs (queued, never attempted)</span>
+          <span className="v">{s.pendingRuns}</span></div>
+        <div className="metric-row"><span>Dead-lettered runs</span>
+          <span className="v">{s.deadLetteredRuns}</span></div>
+        <div className="metric-row"><span>Success rate</span>
+          <span className={successRate !== null ? (successRate >= 90 ? 'ok' : successRate >= 70 ? 'warn' : 'bad') : ''}>
+            {successRate == null ? 'N/A' : `${successRate}%`}
+          </span></div>
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Source: <span className="mono">GET /monitoring/summary</span> · <Link to="/failures">Open failures →</Link>
+        </p>
       </div>
     </>
   )

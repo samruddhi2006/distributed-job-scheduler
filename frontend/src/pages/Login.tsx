@@ -21,7 +21,7 @@ export default function Login() {
     setError(null)
     // The API call issues the session token; nothing is stored until it works.
     try {
-      await login(username, password)
+      await login({ username, password })
       navigate(location.state?.from ?? '/', { replace: true })
     } catch (err) {
       setError(err instanceof ApiError && err.status === 401
