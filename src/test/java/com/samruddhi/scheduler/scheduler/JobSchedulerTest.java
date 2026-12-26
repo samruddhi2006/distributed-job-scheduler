@@ -6,6 +6,7 @@ import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.entity.JobType;
 import com.samruddhi.scheduler.entity.RunStatus;
+import com.samruddhi.scheduler.entity.ScheduleType;
 import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.service.JobDispatchService;
 import com.samruddhi.scheduler.service.SchedulingService;
@@ -17,11 +18,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -52,8 +55,14 @@ class JobSchedulerTest {
     }
 
     private void givenDueJob() {
-        when(jobRepository.findByStatus(eq(JobStatus.ACTIVE), any(Pageable.class)))
+        when(jobRepository.findDueSchedulingCandidates(
+                eq(JobStatus.ACTIVE),
+                eq(List.of(ScheduleType.CRON, ScheduleType.INTERVAL)),
+                any(LocalDateTime.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(job())));
+    }
+
+    private void givenEvaluatorDue() {
         when(scheduleEvaluator.isDue(any(Job.class))).thenReturn(true);
     }
 
@@ -67,6 +76,7 @@ class JobSchedulerTest {
         scheduler.runScheduler();
 
         verify(schedulingService).ensureDueRun(9L);
+        verifyNoInteractions(scheduleEvaluator);
         verify(jobDispatchService, never()).dispatch(any(), any());
         verify(workerSelectionService, never()).selectWorker();
         verifyNoMoreInteractions(jobDispatchService);
@@ -74,7 +84,7 @@ class JobSchedulerTest {
 
     @Test
     void schedulerLoopFailureIncrementsMetric() {
-        when(jobRepository.findByStatus(eq(JobStatus.ACTIVE), any(Pageable.class)))
+        when(jobRepository.findDueSchedulingCandidates(any(), any(), any(), any()))
                 .thenThrow(new RuntimeException("db down"));
         var scheduler = scheduler("legacy");
 
@@ -86,6 +96,7 @@ class JobSchedulerTest {
     @Test
     void legacyModeDispatchesWithoutMaterializingRuns() {
         givenDueJob();
+        givenEvaluatorDue();
         var selected = WorkerResponse.builder().id(7L).workerName("w").build();
         when(workerSelectionService.selectWorker()).thenReturn(selected);
         var scheduler = scheduler("legacy");
@@ -99,6 +110,7 @@ class JobSchedulerTest {
     @Test
     void shadowModeMaterializesYetExecutesLegacy() {
         givenDueJob();
+        givenEvaluatorDue();
         JobRun run = JobRun.builder().id(1L).occurrenceKey("k").status(RunStatus.QUEUED).build();
         when(runRepository.countByJobIdAndStatus(9L, RunStatus.QUEUED)).thenReturn(0L);
         when(schedulingService.ensureDueRun(9L)).thenReturn(Optional.of(run));
@@ -115,6 +127,7 @@ class JobSchedulerTest {
     @Test
     void shadowModeCapsUnboundedQueuedBacklog() {
         givenDueJob();
+        givenEvaluatorDue();
         when(runRepository.countByJobIdAndStatus(9L, RunStatus.QUEUED)).thenReturn(20L);
         var selected = WorkerResponse.builder().id(7L).workerName("w").build();
         when(workerSelectionService.selectWorker()).thenReturn(selected);

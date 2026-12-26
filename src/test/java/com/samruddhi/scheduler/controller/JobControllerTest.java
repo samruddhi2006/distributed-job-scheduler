@@ -1,11 +1,13 @@
 package com.samruddhi.scheduler.controller;
 
+import com.samruddhi.scheduler.dto.CancelJobResponse;
 import com.samruddhi.scheduler.dto.JobResponse;
 import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.entity.JobType;
 import com.samruddhi.scheduler.exception.ResourceNotFoundException;
 import com.samruddhi.scheduler.service.JobService;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Sort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -76,7 +78,17 @@ class JobControllerTest {
     void listJobsIsServerPaged() throws Exception {
         var page = com.samruddhi.scheduler.dto.PaginatedResponse.<JobResponse>builder()
                 .items(java.util.List.of(job())).page(0).size(20).totalElements(1).totalPages(1).build();
-        when(jobService.listJobs(null, null, null, 0, 20)).thenReturn(page);
+        when(jobService.listJobs(
+                null,
+                null,
+                null,
+                null,
+                null,
+                0,
+                20,
+                "createdAt",
+                Sort.Direction.DESC
+        )).thenReturn(page);
         mockMvc.perform(get("/jobs").header("Authorization", BASIC))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
@@ -85,8 +97,48 @@ class JobControllerTest {
     }
 
     @Test
+    void apiPrefixedRouteReachesTheSameHandler() throws Exception {
+        var page = com.samruddhi.scheduler.dto.PaginatedResponse.<JobResponse>builder()
+                .items(java.util.List.of(job())).page(0).size(20).totalElements(1).totalPages(1).build();
+        when(jobService.listJobs(
+                null,
+                null,
+                null,
+                null,
+                null,
+                0,
+                20,
+                "createdAt",
+                Sort.Direction.DESC
+        )).thenReturn(page);
+        mockMvc.perform(get("/api/jobs").header("Authorization", BASIC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].name").value("j"));
+    }
+
+    @Test
+    void apiPrefixedRouteIsAlsoSecured() throws Exception {
+        mockMvc.perform(get("/api/jobs"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void cancelJobReturnsSummary() throws Exception {
+        when(jobService.cancelJob(9L)).thenReturn(CancelJobResponse.builder()
+                .jobId(9L).cancelledQueued(2).cancelRequestedRunning(1).build());
+        mockMvc.perform(post("/jobs/9/cancel").header("Authorization", BASIC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.jobId").value(9))
+                .andExpect(jsonPath("$.data.cancelledQueued").value(2))
+                .andExpect(jsonPath("$.data.cancelRequestedRunning").value(1));
+    }
+
+    @Test
     void listJobsRejectsOversizedPage() throws Exception {
-        when(jobService.listJobs(null, null, null, 0, 500)).thenThrow(new IllegalArgumentException("size must be 1..100"));
+        when(jobService.listJobs(
+                null, null, null, null, null,
+                0, 500, "createdAt", Sort.Direction.DESC
+        )).thenThrow(new IllegalArgumentException("size must be 1..100"));
         mockMvc.perform(get("/jobs").header("Authorization", BASIC).param("size", "500"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false));

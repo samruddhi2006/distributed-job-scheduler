@@ -1,5 +1,8 @@
 package com.samruddhi.scheduler.scheduler;
 
+import com.samruddhi.scheduler.entity.IntervalUnit;
+import com.samruddhi.scheduler.entity.Job;
+import com.samruddhi.scheduler.entity.ScheduleType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.support.CronExpression;
@@ -8,8 +11,10 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -79,6 +84,50 @@ public class OccurrenceKeyGenerator {
 
     public String cronKey(ZoneId zone, LocalDateTime cronWall) {
         return "cron:" + zone.getId() + ":" + cronWall.format(WALL);
+    }
+
+    /**
+     * Next fixed-rate interval slot strictly after {@code afterExclusive}.
+     *
+     * <p>Intervals are elapsed-time based (UTC duration anchored on the
+     * previous scheduled slot), independent of execution completion. The slot is
+     * second-aligned and keyed by its UTC instant so every scheduler instance
+     * derives the same occurrence key.
+     */
+    public Optional<Slot> nextIntervalSlot(IntervalUnit unit, Integer value, ZoneId zone, Instant afterExclusive) {
+        long seconds;
+        try {
+            seconds = ScheduleValidator.intervalSeconds(value, unit);
+        } catch (IllegalArgumentException e) {
+            log.warn("Invalid interval {} {}: {}", value, unit, e.getMessage());
+            return Optional.empty();
+        }
+        Instant base = afterExclusive.truncatedTo(ChronoUnit.SECONDS);
+        Instant slotInstant = base.plusSeconds(seconds);
+        ZonedDateTime slot = ZonedDateTime.ofInstant(slotInstant, zone);
+        return Optional.of(new Slot(slot, intervalKey(zone, slotInstant)));
+    }
+
+    public String intervalKey(ZoneId zone, Instant slotInstant) {
+        LocalDateTime utcWall = LocalDateTime.ofInstant(slotInstant, ZoneOffset.UTC);
+        return "interval:" + zone.getId() + ":" + utcWall.format(WALL);
+    }
+
+    /**
+     * Next slot after {@code afterExclusive} for any recurring schedule
+     * (CRON or INTERVAL). ONCE (or misconfigured) jobs yield empty.
+     */
+    public Optional<Slot> nextSlotFor(Job job, ZoneId zone, Instant afterExclusive) {
+        if (job == null || job.getScheduleType() == null) return Optional.empty();
+        return switch (job.getScheduleType()) {
+            case CRON -> nextSlot(job.getScheduleExpression(), zone, afterExclusive);
+            case INTERVAL -> nextIntervalSlot(job.getIntervalUnit(), job.getIntervalValue(), zone, afterExclusive);
+            case ONCE -> Optional.empty();
+        };
+    }
+
+    public Optional<Slot> nextSlotFor(Job job, Instant afterExclusive) {
+        return nextSlotFor(job, zoneOf(job == null ? null : job.getTimezone()), afterExclusive);
     }
 
     public String manualKey() {

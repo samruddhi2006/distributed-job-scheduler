@@ -46,6 +46,27 @@ public class JobAttempt {
     @Column(columnDefinition = "TEXT")
     private String error;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "failure_category", length = 32)
+    private FailureCategory failureCategory;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "retry_decision", length = 32)
+    private RetryDecision retryDecision;
+
+    @Column(name = "retry_delay_seconds")
+    private Long retryDelaySeconds;
+
+    @Column(name = "next_retry_at")
+    private LocalDateTime nextRetryAt;
+
+    @Column(name = "lease_expired", nullable = false)
+    @Builder.Default
+    private Boolean leaseExpired = false;
+
+    @Column(name = "error_code", length = 64)
+    private String errorCode;
+
     @Column(name = "started_at")
     private LocalDateTime startedAt;
 

@@ -11,6 +11,7 @@ import com.samruddhi.scheduler.service.WorkerSelectionService;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -37,6 +38,7 @@ public class RetryPoller {
     private final DueRunDispatcher dueRunDispatcher;
     private final JobRunRepository runRepository;
     private final SchedulerMetrics metrics;
+    private final DispatchWorkPool dispatchPool;
     private final String dispatchMode;
     private final int batchSize;
 
@@ -48,6 +50,20 @@ public class RetryPoller {
                        SchedulerMetrics metrics,
                        @Value("${dispatch.mode:legacy}") String dispatchMode,
                        @Value("${scheduler.retry-batch-size:50}") int batchSize) {
+        this(jobRunService, workerSelectionService, jobDispatchService, dueRunDispatcher,
+                runRepository, metrics, dispatchMode, batchSize, null);
+    }
+
+    @Autowired
+    public RetryPoller(JobRunService jobRunService,
+                       WorkerSelectionService workerSelectionService,
+                       JobDispatchService jobDispatchService,
+                       DueRunDispatcher dueRunDispatcher,
+                       JobRunRepository runRepository,
+                       SchedulerMetrics metrics,
+                       @Value("${dispatch.mode:legacy}") String dispatchMode,
+                       @Value("${scheduler.retry-batch-size:50}") int batchSize,
+                       DispatchWorkPool dispatchPool) {
         this.jobRunService = jobRunService;
         this.workerSelectionService = workerSelectionService;
         this.jobDispatchService = jobDispatchService;
@@ -56,6 +72,7 @@ public class RetryPoller {
         this.metrics = metrics;
         this.dispatchMode = dispatchMode == null ? "legacy" : dispatchMode.toLowerCase();
         this.batchSize = batchSize;
+        this.dispatchPool = dispatchPool;
     }
 
     @Scheduled(fixedDelayString = "${scheduler.retry-poller-ms:15000}")
@@ -79,10 +96,12 @@ public class RetryPoller {
             for (JobRun run : due) {
                 if ("durable".equals(dispatchMode)) {
                     // Durable gate: claim → dispatch with claim context → fenced ack.
-                    try {
-                        dueRunDispatcher.dispatchDueRun(run.getId());
-                    } catch (Exception e) {
-                        log.error("Retry poll: durable dispatch failed for run {}", run.getId(), e);
+                    // Production uses the bounded pool; claiming happens inside the
+                    // task so an executor-queued run never holds a lease.
+                    if (dispatchPool == null) {
+                        dispatchDurably(run.getId());
+                    } else {
+                        dispatchPool.trySubmit(run.getId(), () -> dispatchDurably(run.getId()));
                     }
                     continue;
                 }
@@ -116,6 +135,14 @@ public class RetryPoller {
         } catch (Exception e) {
             metrics.pollError();
             log.error("Retry poll failed", e);
+        }
+    }
+
+    private void dispatchDurably(Long runId) {
+        try {
+            dueRunDispatcher.dispatchDueRun(runId);
+        } catch (Exception e) {
+            log.error("Retry poll: durable dispatch failed for run {}", runId, e);
         }
     }
 }

@@ -1,0 +1,908 @@
+﻿[INFO] Scanning for projects...
+[INFO] 
+[INFO] --------------< com.samruddhi:distributed-job-scheduler >---------------
+[INFO] Building  0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ distributed-job-scheduler ---
+[INFO] Copying 3 resources from src\main\resources to target\classes
+[INFO] Copying 19 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ distributed-job-scheduler ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ distributed-job-scheduler ---
+[INFO] Copying 1 resource from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ distributed-job-scheduler ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ distributed-job-scheduler ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.samruddhi.scheduler.AuthFlowIT
+[WARNING] Tests run: 3, Failures: 0, Errors: 0, Skipped: 3, Time elapsed: 0.026 s -- in com.samruddhi.scheduler.AuthFlowIT
+[INFO] Running com.samruddhi.scheduler.client.WorkerClientTest
+mvn : OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath 
+has been appended
+At line:1 char:80
++ ... ibuted-job-scheduler\distributed-job-scheduler; mvn test 2>&1 | Out-F ...
++                                                     ~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (OpenJDK 64-Bit ...s been appended:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.179 s -- in com.samruddhi.scheduler.client.WorkerClientTest
+[INFO] Running com.samruddhi.scheduler.config.ApiPathAliasFilterTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.339 s -- in com.samruddhi.scheduler.config.ApiPathAliasFilterTest
+[INFO] Running com.samruddhi.scheduler.config.AuthBootstrapTest
+18:52:51.228 [main] WARN com.samruddhi.scheduler.config.AuthBootstrap -- ADMIN RESET: password for 'admin' forced back to APP_ADMIN_PASS and all its sessions revoked. Disable app.auth.admin-reset-on-boot now.
+18:52:51.279 [main] INFO com.samruddhi.scheduler.config.AuthBootstrap -- Seeded admin account 'admin' from environment (role ADMIN)
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.563 s -- in com.samruddhi.scheduler.config.AuthBootstrapTest
+[INFO] Running com.samruddhi.scheduler.config.BearerTokenFilterTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.140 s -- in com.samruddhi.scheduler.config.BearerTokenFilterTest
+[INFO] Running com.samruddhi.scheduler.config.CorrelationFilterTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.060 s -- in com.samruddhi.scheduler.config.CorrelationFilterTest
+[INFO] Running com.samruddhi.scheduler.config.JacksonAutoConfigurationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.863 s -- in com.samruddhi.scheduler.config.JacksonAutoConfigurationTest
+[INFO] Running com.samruddhi.scheduler.config.LoginAttemptTrackerTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in com.samruddhi.scheduler.config.LoginAttemptTrackerTest
+[INFO] Running com.samruddhi.scheduler.config.RequestIdFilterTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.samruddhi.scheduler.config.RequestIdFilterTest
+[INFO] Running com.samruddhi.scheduler.config.StartupSecretsCheckTest
+18:52:54.437 [main] WARN com.samruddhi.scheduler.config.StartupSecretsCheck -- SECRETS: admin credentials are the shipped default (APP_ADMIN_USER/APP_ADMIN_PASS)
+18:52:54.438 [main] WARN com.samruddhi.scheduler.config.StartupSecretsCheck -- SECRETS: worker token is missing or the shipped default (WORKER_TOKEN)
+18:52:54.438 [main] WARN com.samruddhi.scheduler.config.StartupSecretsCheck -- SECRETS: database password is the shipped default (DB_PASS)
+18:52:54.450 [main] WARN com.samruddhi.scheduler.config.StartupSecretsCheck -- SECRETS: admin credentials are the shipped default (APP_ADMIN_USER/APP_ADMIN_PASS)
+18:52:54.451 [main] WARN com.samruddhi.scheduler.config.StartupSecretsCheck -- SECRETS: worker token is missing or the shipped default (WORKER_TOKEN)
+18:52:54.451 [main] WARN com.samruddhi.scheduler.config.StartupSecretsCheck -- SECRETS: database password is the shipped default (DB_PASS)
+18:52:54.451 [main] WARN com.samruddhi.scheduler.config.StartupSecretsCheck -- SECRETS: running with default credentials ù acceptable for local dev only. Set APP_ADMIN_USER/APP_ADMIN_PASS/WORKER_TOKEN/DB_PASS and app.secrets.require-strong=true in production.
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.023 s -- in com.samruddhi.scheduler.config.StartupSecretsCheckTest
+[INFO] Running com.samruddhi.scheduler.config.WorkerTokenFilterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.496 s -- in com.samruddhi.scheduler.config.WorkerTokenFilterTest
+[INFO] Running com.samruddhi.scheduler.controller.AuditControllerTest
+18:52:55.056 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.AuditControllerTest]: AuditControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+18:52:55.391 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.AuditControllerTest
+18:52:55.399 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.AuditControllerTest]: AuditControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+18:52:55.426 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.AuditControllerTest
+18:52:55.618 [main] INFO org.springframework.boot.devtools.restart.RestartApplicationListener -- Restart disabled due to context in which it is running
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.7)
+
+18:52:56,329 |-WARN in ch.qos.logback.core.model.processor.AppenderModelHandler - Appender named [JSON] not 
+referenced. Skipping further processing.
+2026-12-25T18:52:56.410Z  INFO [           main] [] c.s.s.controller.AuditControllerTest     : Starting AuditControllerTest using Java 17.0.17 with PID 15588 (started by samru in D:\Projects\distributed-job-scheduler\distributed-job-scheduler)
+2026-12-25T18:52:56.412Z  INFO [           main] [] c.s.s.controller.AuditControllerTest     : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T18:52:56.412Z  INFO [kground-preinit] [] o.h.validator.internal.util.Version      : HV000001: Hibernate Validator 9.0.1.Final
+2026-12-25T18:52:59.622Z  INFO [           main] [] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userDetailsService
+2026-12-25T18:53:00.981Z  INFO [           main] [] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T18:53:00.982Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T18:53:00.989Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 6 ms
+2026-12-25T18:53:01.067Z  INFO [           main] [] c.s.s.controller.AuditControllerTest     : Started AuditControllerTest in 5.467 seconds (process running for 17.615)
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.771 s -- in com.samruddhi.scheduler.controller.AuditControllerTest
+[INFO] Running com.samruddhi.scheduler.controller.AuthControllerTest
+2026-12-25T18:53:02.752Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.AuthControllerTest]: AuthControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:02.768Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.AuthControllerTest
+2026-12-25T18:53:02.770Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.AuthControllerTest]: AuthControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:02.785Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.AuthControllerTest
+2026-12-25T18:53:02.796Z  INFO [           main] [] o.s.b.d.r.RestartApplicationListener     : Restart disabled due to context in which it is running
+18:53:02,867 |-WARN in ch.qos.logback.core.model.processor.AppenderModelHandler - Appender named [JSON] not 
+referenced. Skipping further processing.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.7)
+
+2026-12-25T18:53:02.882Z  INFO [           main] [] c.s.s.controller.AuthControllerTest      : Starting AuthControllerTest using Java 17.0.17 with PID 15588 (started by samru in D:\Projects\distributed-job-scheduler\distributed-job-scheduler)
+2026-12-25T18:53:02.882Z  INFO [           main] [] c.s.s.controller.AuthControllerTest      : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T18:53:04.108Z  INFO [           main] [] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userDetailsService
+2026-12-25T18:53:04.353Z  INFO [           main] [] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T18:53:04.354Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T18:53:04.357Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 3 ms
+2026-12-25T18:53:04.378Z  INFO [           main] [] c.s.s.controller.AuthControllerTest      : Started AuthControllerTest in 1.582 seconds (process running for 20.926)
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.728 s -- in com.samruddhi.scheduler.controller.AuthControllerTest
+[INFO] Running com.samruddhi.scheduler.controller.JobControllerTest
+2026-12-25T18:53:05.489Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.JobControllerTest]: JobControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:05.513Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.JobControllerTest
+2026-12-25T18:53:05.513Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.JobControllerTest]: JobControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:05.531Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.JobControllerTest
+2026-12-25T18:53:05.546Z  INFO [           main] [] o.s.b.d.r.RestartApplicationListener     : Restart disabled due to context in which it is running
+18:53:05,633 |-WARN in ch.qos.logback.core.model.processor.AppenderModelHandler - Appender named [JSON] not 
+referenced. Skipping further processing.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.7)
+
+2026-12-25T18:53:05.649Z  INFO [           main] [] c.s.s.controller.JobControllerTest       : Starting JobControllerTest using Java 17.0.17 with PID 15588 (started by samru in D:\Projects\distributed-job-scheduler\distributed-job-scheduler)
+2026-12-25T18:53:05.650Z  INFO [           main] [] c.s.s.controller.JobControllerTest       : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T18:53:06.455Z  INFO [           main] [] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userDetailsService
+2026-12-25T18:53:06.622Z  INFO [           main] [] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T18:53:06.624Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T18:53:06.626Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 2 ms
+2026-12-25T18:53:06.643Z  INFO [           main] [] c.s.s.controller.JobControllerTest       : Started JobControllerTest in 1.099 seconds (process running for 23.192)
+2026-12-25T18:53:08.767Z  WARN [           main] [3fbacd13-a0ca-476c-ae2c-6e4ddcf54e7d] c.s.s.exception.GlobalExceptionHandler   : Optimistic lock conflict at /jobs/9: Object of class [Job] with identifier [9]: optimistic locking failed
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.985 s -- in com.samruddhi.scheduler.controller.JobControllerTest
+[INFO] Running com.samruddhi.scheduler.controller.JobExecutionControllerTest
+2026-12-25T18:53:09.476Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.JobExecutionControllerTest]: JobExecutionControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:09.492Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.JobExecutionControllerTest
+2026-12-25T18:53:09.495Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.JobExecutionControllerTest]: JobExecutionControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:09.512Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.JobExecutionControllerTest
+2026-12-25T18:53:09.522Z  INFO [           main] [] o.s.b.d.r.RestartApplicationListener     : Restart disabled due to context in which it is running
+18:53:09,569 |-WARN in ch.qos.logback.core.model.processor.AppenderModelHandler - Appender named [JSON] not 
+referenced. Skipping further processing.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.7)
+
+2026-12-25T18:53:09.580Z  INFO [           main] [] c.s.s.c.JobExecutionControllerTest       : Starting JobExecutionControllerTest using Java 17.0.17 with PID 15588 (started by samru in D:\Projects\distributed-job-scheduler\distributed-job-scheduler)
+2026-12-25T18:53:09.581Z  INFO [           main] [] c.s.s.c.JobExecutionControllerTest       : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T18:53:10.660Z  INFO [           main] [] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userDetailsService
+2026-12-25T18:53:10.862Z  INFO [           main] [] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T18:53:10.862Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T18:53:10.866Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 4 ms
+2026-12-25T18:53:10.883Z  INFO [           main] [] c.s.s.c.JobExecutionControllerTest       : Started JobExecutionControllerTest in 1.361 seconds (process running for 27.431)
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.938 s -- in com.samruddhi.scheduler.controller.JobExecutionControllerTest
+[INFO] Running com.samruddhi.scheduler.controller.MonitoringControllerTest
+2026-12-25T18:53:11.414Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.MonitoringControllerTest]: MonitoringControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:11.429Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.MonitoringControllerTest
+2026-12-25T18:53:11.430Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.MonitoringControllerTest]: MonitoringControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:11.444Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.MonitoringControllerTest
+2026-12-25T18:53:11.452Z  INFO [           main] [] o.s.b.d.r.RestartApplicationListener     : Restart disabled due to context in which it is running
+18:53:11,511 |-WARN in ch.qos.logback.core.model.processor.AppenderModelHandler - Appender named [JSON] not 
+referenced. Skipping further processing.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.7)
+
+2026-12-25T18:53:11.522Z  INFO [           main] [] c.s.s.c.MonitoringControllerTest         : Starting MonitoringControllerTest using Java 17.0.17 with PID 15588 (started by samru in D:\Projects\distributed-job-scheduler\distributed-job-scheduler)
+2026-12-25T18:53:11.522Z  INFO [           main] [] c.s.s.c.MonitoringControllerTest         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T18:53:12.618Z  INFO [           main] [] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userDetailsService
+2026-12-25T18:53:12.845Z  INFO [           main] [] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T18:53:12.846Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T18:53:12.848Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 2 ms
+2026-12-25T18:53:12.871Z  INFO [           main] [] c.s.s.c.MonitoringControllerTest         : Started MonitoringControllerTest in 1.42 seconds (process running for 29.419)
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.527 s -- in com.samruddhi.scheduler.controller.MonitoringControllerTest
+[INFO] Running com.samruddhi.scheduler.controller.RunControllerTest
+2026-12-25T18:53:13.951Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.RunControllerTest]: RunControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:14.005Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.RunControllerTest
+2026-12-25T18:53:14.007Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.RunControllerTest]: RunControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:14.024Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.RunControllerTest
+2026-12-25T18:53:14.036Z  INFO [           main] [] o.s.b.d.r.RestartApplicationListener     : Restart disabled due to context in which it is running
+18:53:14,098 |-WARN in ch.qos.logback.core.model.processor.AppenderModelHandler - Appender named [JSON] not 
+referenced. Skipping further processing.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.7)
+
+2026-12-25T18:53:14.110Z  INFO [           main] [] c.s.s.controller.RunControllerTest       : Starting RunControllerTest using Java 17.0.17 with PID 15588 (started by samru in D:\Projects\distributed-job-scheduler\distributed-job-scheduler)
+2026-12-25T18:53:14.110Z  INFO [           main] [] c.s.s.controller.RunControllerTest       : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T18:53:15.425Z  INFO [           main] [] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userDetailsService
+2026-12-25T18:53:15.689Z  INFO [           main] [] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T18:53:15.689Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T18:53:15.696Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 7 ms
+2026-12-25T18:53:15.726Z  INFO [           main] [] c.s.s.controller.RunControllerTest       : Started RunControllerTest in 1.69 seconds (process running for 32.273)
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.506 s -- in com.samruddhi.scheduler.controller.RunControllerTest
+[INFO] Running com.samruddhi.scheduler.controller.ScheduleControllerTest
+2026-12-25T18:53:18.461Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.ScheduleControllerTest]: ScheduleControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:18.471Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.ScheduleControllerTest
+2026-12-25T18:53:18.472Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.ScheduleControllerTest]: ScheduleControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:18.485Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.ScheduleControllerTest
+2026-12-25T18:53:18.490Z  INFO [           main] [] o.s.b.d.r.RestartApplicationListener     : Restart disabled due to context in which it is running
+18:53:18,539 |-WARN in ch.qos.logback.core.model.processor.AppenderModelHandler - Appender named [JSON] not 
+referenced. Skipping further processing.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.7)
+
+2026-12-25T18:53:18.548Z  INFO [           main] [] c.s.s.controller.ScheduleControllerTest  : Starting ScheduleControllerTest using Java 17.0.17 with PID 15588 (started by samru in D:\Projects\distributed-job-scheduler\distributed-job-scheduler)
+2026-12-25T18:53:18.549Z  INFO [           main] [] c.s.s.controller.ScheduleControllerTest  : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T18:53:19.418Z  INFO [           main] [] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userDetailsService
+2026-12-25T18:53:19.630Z  INFO [           main] [] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T18:53:19.633Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T18:53:19.639Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 6 ms
+2026-12-25T18:53:19.675Z  INFO [           main] [] c.s.s.controller.ScheduleControllerTest  : Started ScheduleControllerTest in 1.184 seconds (process running for 36.223)
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.386 s -- in com.samruddhi.scheduler.controller.ScheduleControllerTest
+[INFO] Running com.samruddhi.scheduler.controller.SecurityEnvelopeTest
+2026-12-25T18:53:20.848Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.SecurityEnvelopeTest]: SecurityEnvelopeTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:20.861Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.SecurityEnvelopeTest
+2026-12-25T18:53:20.862Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.SecurityEnvelopeTest]: SecurityEnvelopeTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:20.876Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.SecurityEnvelopeTest
+2026-12-25T18:53:20.882Z  INFO [           main] [] o.s.b.d.r.RestartApplicationListener     : Restart disabled due to context in which it is running
+18:53:20,924 |-WARN in ch.qos.logback.core.model.processor.AppenderModelHandler - Appender named [JSON] not 
+referenced. Skipping further processing.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.7)
+
+2026-12-25T18:53:20.935Z  INFO [           main] [] c.s.s.controller.SecurityEnvelopeTest    : Starting SecurityEnvelopeTest using Java 17.0.17 with PID 15588 (started by samru in D:\Projects\distributed-job-scheduler\distributed-job-scheduler)
+2026-12-25T18:53:20.935Z  INFO [           main] [] c.s.s.controller.SecurityEnvelopeTest    : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T18:53:21.631Z  INFO [           main] [] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userDetailsService
+2026-12-25T18:53:21.754Z  INFO [           main] [] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T18:53:21.754Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T18:53:21.755Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T18:53:21.764Z  INFO [           main] [] c.s.s.controller.SecurityEnvelopeTest    : Started SecurityEnvelopeTest in 0.882 seconds (process running for 38.312)
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.964 s -- in com.samruddhi.scheduler.controller.SecurityEnvelopeTest
+[INFO] Running com.samruddhi.scheduler.controller.WorkerControllerTest
+2026-12-25T18:53:21.815Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.WorkerControllerTest]: WorkerControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:21.825Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.WorkerControllerTest
+2026-12-25T18:53:21.827Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.controller.WorkerControllerTest]: WorkerControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:21.832Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.controller.WorkerControllerTest
+2026-12-25T18:53:21.841Z  INFO [           main] [] o.s.b.d.r.RestartApplicationListener     : Restart disabled due to context in which it is running
+18:53:21,885 |-WARN in ch.qos.logback.core.model.processor.AppenderModelHandler - Appender named [JSON] not 
+referenced. Skipping further processing.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.7)
+
+2026-12-25T18:53:21.896Z  INFO [           main] [] c.s.s.controller.WorkerControllerTest    : Starting WorkerControllerTest using Java 17.0.17 with PID 15588 (started by samru in D:\Projects\distributed-job-scheduler\distributed-job-scheduler)
+2026-12-25T18:53:21.897Z  INFO [           main] [] c.s.s.controller.WorkerControllerTest    : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T18:53:22.525Z  INFO [           main] [] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name userDetailsService
+2026-12-25T18:53:22.674Z  INFO [           main] [] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T18:53:22.675Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T18:53:22.676Z  INFO [           main] [] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T18:53:22.689Z  INFO [           main] [] c.s.s.controller.WorkerControllerTest    : Started WorkerControllerTest in 0.849 seconds (process running for 39.237)
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.016 s -- in com.samruddhi.scheduler.controller.WorkerControllerTest
+2026-12-25T18:53:23.838Z  INFO [           main] [] org.testcontainers.DockerClientFactory   : Testcontainers version: 2.0.5
+2026-12-25T18:53:24.310Z  INFO [           main] [] o.t.d.DockerClientProviderStrategy       : Loaded org.testcontainers.dockerclient.NpipeSocketClientProviderStrategy from ~/.testcontainers.properties, will try it first
+2026-12-25T18:53:25.341Z  INFO [           main] [] o.t.d.DockerClientProviderStrategy       : Found Docker environment with local Npipe socket (npipe:////./pipe/docker_engine)
+2026-12-25T18:53:25.346Z  INFO [           main] [] org.testcontainers.DockerClientFactory   : Docker host IP address is localhost
+2026-12-25T18:53:25.391Z  INFO [           main] [] org.testcontainers.DockerClientFactory   : Connected to docker: 
+  Server Version: 29.7.2
+  API Version: 1.55
+  Operating System: Docker Desktop
+  Total Memory: 3767 MB
+  Labels: 
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli
+2026-12-25T18:53:25.420Z  INFO [           main] [] org.testcontainers.images.PullPolicy     : Image pull policy will be performed by: DefaultPullPolicy()
+2026-12-25T18:53:25.428Z  INFO [           main] [] o.t.utility.ImageNameSubstitutor         : Image name substitution will be performed by: DefaultImageNameSubstitutor (composite of 'ConfigurationFileImageNameSubstitutor' and 'PrefixingImageNameSubstitutor')
+2026-12-25T18:53:25.852Z  INFO [           main] [] tc.testcontainers/ryuk:0.14.0            : Creating container for image: testcontainers/ryuk:0.14.0
+2026-12-25T18:53:26.156Z  INFO [           main] [] o.t.utility.RegistryAuthLocator          : Credential helper/store (docker-credential-desktop) does not have credentials for https://index.docker.io/v1/
+2026-12-25T18:53:26.589Z  INFO [           main] [] tc.testcontainers/ryuk:0.14.0            : Container testcontainers/ryuk:0.14.0 is starting: b3b8e22fca1e134bb1534a7ebb5f27fe980fbd2a72eac064bd5b8547547950a1
+2026-12-25T18:53:27.891Z  INFO [           main] [] tc.testcontainers/ryuk:0.14.0            : Container testcontainers/ryuk:0.14.0 started in PT2.0385465S
+2026-12-25T18:53:27.921Z  INFO [           main] [] o.t.utility.RyukResourceReaper           : Ryuk started - will monitor and terminate Testcontainers containers on JVM exit
+2026-12-25T18:53:27.922Z  INFO [           main] [] org.testcontainers.DockerClientFactory   : Checking the system...
+2026-12-25T18:53:27.923Z  INFO [           main] [] org.testcontainers.DockerClientFactory   : ?? Docker server version should be at least 1.6.0
+[INFO] Running com.samruddhi.scheduler.DistributedJobSchedulerApplicationTests
+2026-12-25T18:53:27.934Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.DistributedJobSchedulerApplicationTests]: DistributedJobSchedulerApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:27.982Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.DistributedJobSchedulerApplicationTests
+2026-12-25T18:53:27.995Z  INFO [           main] [] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.samruddhi.scheduler.DistributedJobSchedulerApplicationTests]: DistributedJobSchedulerApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-25T18:53:27.999Z  INFO [           main] [] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.samruddhi.scheduler.DistributedJobSchedulerApplication for test class com.samruddhi.scheduler.DistributedJobSchedulerApplicationTests
+2026-12-25T18:53:28.013Z  INFO [           main] [] o.s.b.d.r.RestartApplicationListener     : Restart disabled due to context in which it is running
+18:53:28,097 |-WARN in ch.qos.logback.core.model.processor.AppenderModelHandler - Appender named [JSON] not 
+referenced. Skipping further processing.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.7)
+
+2026-12-25T18:53:28.108Z  INFO [           main] [] .DistributedJobSchedulerApplicationTests : Starting DistributedJobSchedulerApplicationTests using Java 17.0.17 with PID 15588 (started by samru in D:\Projects\distributed-job-scheduler\distributed-job-scheduler)
+2026-12-25T18:53:28.108Z DEBUG [           main] [] .DistributedJobSchedulerApplicationTests : Running with Spring Boot v4.0.7, Spring v7.0.8
+2026-12-25T18:53:28.109Z  INFO [           main] [] .DistributedJobSchedulerApplicationTests : The following 1 profile is active: "test"
+2026-12-25T18:53:48.371Z  INFO [           main] [] .DistributedJobSchedulerApplicationTests : Started DistributedJobSchedulerApplicationTests in 20.359 seconds (process running for 64.919)
+2026-12-25T18:53:48.827Z  INFO [           main] [] AUDIT                                    : actor=system action=user.seed resource=user:1 detail=username=admin role=ADMIN (from APP_ADMIN_USER/APP_ADMIN_PASS)
+2026-12-25T18:53:48.833Z  INFO [           main] [] c.s.scheduler.config.AuthBootstrap       : Seeded admin account 'admin' from environment (role ADMIN)
+2026-12-25T18:53:48.845Z  WARN [           main] [] c.s.s.config.StartupSecretsCheck         : SECRETS: admin credentials are the shipped default (APP_ADMIN_USER/APP_ADMIN_PASS)
+2026-12-25T18:53:48.845Z  WARN [           main] [] c.s.s.config.StartupSecretsCheck         : SECRETS: worker token is missing or the shipped default (WORKER_TOKEN)
+2026-12-25T18:53:48.845Z  WARN [           main] [] c.s.s.config.StartupSecretsCheck         : SECRETS: database password is the shipped default (DB_PASS)
+2026-12-25T18:53:48.845Z  WARN [           main] [] c.s.s.config.StartupSecretsCheck         : SECRETS: running with default credentials ù acceptable for local dev only. Set APP_ADMIN_USER/APP_ADMIN_PASS/WORKER_TOKEN/DB_PASS and app.secrets.require-strong=true in production.
+2026-12-25T18:53:48.846Z  WARN [           main] [] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-12-25T18:53:48.846Z  WARN [           main] [] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 20.93 s -- in com.samruddhi.scheduler.DistributedJobSchedulerApplicationTests
+[INFO] Running com.samruddhi.scheduler.metrics.SchedulerMetricsTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.475 s -- in com.samruddhi.scheduler.metrics.SchedulerMetricsTest
+[INFO] Running com.samruddhi.scheduler.OneTimeSchedulingIT
+[WARNING] Tests run: 4, Failures: 0, Errors: 0, Skipped: 4, Time elapsed: 0.001 s -- in com.samruddhi.scheduler.OneTimeSchedulingIT
+[INFO] Running com.samruddhi.scheduler.RunClaimConcurrencyIT
+[WARNING] Tests run: 12, Failures: 0, Errors: 0, Skipped: 12, Time elapsed: 0.001 s -- in com.samruddhi.scheduler.RunClaimConcurrencyIT
+[INFO] Running com.samruddhi.scheduler.RunOpsAuditFailureIT
+[WARNING] Tests run: 2, Failures: 0, Errors: 0, Skipped: 2, Time elapsed: 0.001 s -- in com.samruddhi.scheduler.RunOpsAuditFailureIT
+[INFO] Running com.samruddhi.scheduler.RunOpsTransactionIT
+[WARNING] Tests run: 3, Failures: 0, Errors: 0, Skipped: 3, Time elapsed: 0.001 s -- in com.samruddhi.scheduler.RunOpsTransactionIT
+[INFO] Running com.samruddhi.scheduler.scheduler.CronValidationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.samruddhi.scheduler.scheduler.CronValidationTest
+[INFO] Running com.samruddhi.scheduler.scheduler.DueRunDispatcherTest
+2026-12-25T18:53:50.142Z DEBUG [           main] [] c.s.s.scheduler.DueRunDispatcher         : Lost claim/overlap race for run 1
+2026-12-25T18:53:50.156Z DEBUG [           main] [] c.s.s.scheduler.DueRunDispatcher         : Lost claim/overlap race for run 1
+2026-12-25T18:53:50.180Z  WARN [           main] [] c.s.s.scheduler.DueRunDispatcher         : Run 1 provably unsent (java.net.ConnectException: refused), releasing slot
+2026-12-25T18:53:50.195Z  WARN [           main] [] c.s.s.scheduler.DueRunDispatcher         : Run 1 dispatch ambiguous (java.net.SocketTimeoutException: read timed out), leaving RUNNING for reconciler
+2026-12-25T18:53:50.206Z DEBUG [           main] [] c.s.s.scheduler.DueRunDispatcher         : Run 1 deferred (job 9 status=PAUSED)
+2026-12-25T18:53:50.219Z  WARN [           main] [] c.s.s.scheduler.DueRunDispatcher         : No worker for run 1, leaving QUEUED
+2026-12-25T18:53:50.229Z DEBUG [           main] [] c.s.s.scheduler.DueRunDispatcher         : Lost claim/overlap race for run 1
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.864 s -- in com.samruddhi.scheduler.scheduler.DueRunDispatcherTest
+[INFO] Running com.samruddhi.scheduler.scheduler.JobSchedulerTest
+2026-12-25T18:53:50.747Z DEBUG [           main] [] c.s.scheduler.scheduler.JobScheduler     : Scheduler cycle started (dispatch.mode=shadow, now=2026-12-25T18:53:50.747153400)
+2026-12-25T18:53:50.760Z  INFO [           main] [] c.s.scheduler.scheduler.JobScheduler     : Shadow compare: job j legacy-due, run=1/k
+2026-12-25T18:53:50.761Z  INFO [           main] [] c.s.scheduler.scheduler.JobScheduler     : Dispatching job j to worker w
+2026-12-25T18:53:50.763Z  INFO [           main] [] c.s.scheduler.scheduler.JobScheduler     : Scheduler cycle complete (dispatch.mode=shadow): due=1, created=0, dispatched=1, deferred=0, errors=0
+2026-12-25T18:53:50.774Z DEBUG [           main] [] c.s.scheduler.scheduler.JobScheduler     : Scheduler cycle started (dispatch.mode=durable, now=2026-12-25T18:53:50.774621)
+2026-12-25T18:53:50.778Z DEBUG [           main] [] c.s.scheduler.scheduler.JobScheduler     : Durable run materialized for job j: 1/k
+2026-12-25T18:53:50.778Z  INFO [           main] [] c.s.scheduler.scheduler.JobScheduler     : Scheduler cycle complete (dispatch.mode=durable): due=1, created=1, dispatched=0, deferred=0, errors=0
+2026-12-25T18:53:50.794Z DEBUG [           main] [] c.s.scheduler.scheduler.JobScheduler     : Scheduler cycle started (dispatch.mode=legacy, now=2026-12-25T18:53:50.794461500)
+2026-12-25T18:53:50.795Z  INFO [           main] [] c.s.scheduler.scheduler.JobScheduler     : Dispatching job j to worker w
+2026-12-25T18:53:50.796Z  INFO [           main] [] c.s.scheduler.scheduler.JobScheduler     : Scheduler cycle complete (dispatch.mode=legacy): due=1, created=0, dispatched=1, deferred=0, errors=0
+2026-12-25T18:53:50.810Z DEBUG [           main] [] c.s.scheduler.scheduler.JobScheduler     : Scheduler cycle started (dispatch.mode=shadow, now=2026-12-25T18:53:50.810065200)
+2026-12-25T18:53:50.811Z  WARN [           main] [] c.s.scheduler.scheduler.JobScheduler     : Shadow backlog capped for job j (20 QUEUED runs waiting, oldest-first comparison continues on drain)
+2026-12-25T18:53:50.812Z  INFO [           main] [] c.s.scheduler.scheduler.JobScheduler     : Dispatching job j to worker w
+2026-12-25T18:53:50.812Z  INFO [           main] [] c.s.scheduler.scheduler.JobScheduler     : Scheduler cycle complete (dispatch.mode=shadow): due=1, created=0, dispatched=1, deferred=0, errors=0
+2026-12-25T18:53:50.822Z DEBUG [           main] [] c.s.scheduler.scheduler.JobScheduler     : Scheduler cycle started (dispatch.mode=legacy, now=2026-12-25T18:53:50.822162900)
+2026-12-25T18:53:50.824Z ERROR [           main] [] c.s.scheduler.scheduler.JobScheduler     : Scheduler execution failed
+java.lang.RuntimeException: db down
+	at com.samruddhi.scheduler.scheduler.JobScheduler.processJobs(JobScheduler.java:129)
+	at com.samruddhi.scheduler.scheduler.JobScheduler.runScheduler(JobScheduler.java:95)
+	at com.samruddhi.scheduler.scheduler.JobSchedulerTest.schedulerLoopFailureIncrementsMetric(JobSchedulerTest.java:91)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:701)
+	at org.junit.platform.commons.support.ReflectionSupport.invokeMethod(ReflectionSupport.java:502)
+	at org.junit.jupiter.engine.support.MethodReflectionUtils.invoke(MethodReflectionUtils.java:45)
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:61)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:124)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:163)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:148)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:123)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:105)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:99)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:66)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:47)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:39)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:104)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:98)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invokeVoid(InterceptingExecutableInvoker.java:71)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$0(TestMethodTestDescriptor.java:219)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:215)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:157)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:70)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:176)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:36)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:52)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:58)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:246)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:218)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:179)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:108)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:66)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:157)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:65)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:125)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:114)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58)
+	at org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$2(InterceptingLauncher.java:57)
+	at org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25)
+	at org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:56)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.apache.maven.surefire.api.util.ReflectionUtils.invokeMethodWithArray(ReflectionUtils.java:125)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithCancellationToken(LauncherAdapter.java:68)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:54)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:203)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:168)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:136)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.588 s -- in com.samruddhi.scheduler.scheduler.JobSchedulerTest
+[INFO] Running com.samruddhi.scheduler.scheduler.LeaseReconcilerTest
+2026-12-25T18:53:51.359Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Starting lease reconciliation tick (batch size=50)
+2026-12-25T18:53:51.372Z  WARN [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Requeued expired run 1 (attempts=1/4, nextAttemptAt=2026-12-25T18:54:06.357613700)
+2026-12-25T18:53:51.373Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Reconciler processed 1 expired run(s): 1 requeued, 0 exhausted, 0 skipped (raced)
+2026-12-25T18:53:51.393Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Starting lease reconciliation tick (batch size=50)
+2026-12-25T18:53:51.399Z  WARN [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Expired run 1 exhausted all 4/4 attempts -> EXHAUSTED
+2026-12-25T18:53:51.400Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Reconciler processed 1 expired run(s): 0 requeued, 1 exhausted, 0 skipped (raced)
+2026-12-25T18:53:51.420Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Starting lease reconciliation tick (batch size=50)
+2026-12-25T18:53:51.421Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Reconciler converged cancel-requested run 1 to CANCELLED
+2026-12-25T18:53:51.421Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Reconciler processed 1 expired run(s): 0 requeued, 1 exhausted, 0 skipped (raced)
+2026-12-25T18:53:51.441Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Starting lease reconciliation tick (batch size=50)
+2026-12-25T18:53:51.453Z  WARN [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Requeued expired run 1 (attempts=1/4, nextAttemptAt=2026-12-25T18:54:06.439565100)
+2026-12-25T18:53:51.453Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Reconciler processed 1 expired run(s): 1 requeued, 0 exhausted, 0 skipped (raced)
+2026-12-25T18:53:51.470Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Starting lease reconciliation tick (batch size=50)
+2026-12-25T18:53:51.473Z  WARN [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Requeued expired run 1 (attempts=1/4, nextAttemptAt=2026-12-25T18:54:06.469879)
+2026-12-25T18:53:51.473Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Reconciler processed 1 expired run(s): 1 requeued, 0 exhausted, 0 skipped (raced)
+2026-12-25T18:53:51.493Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Starting lease reconciliation tick (batch size=50)
+2026-12-25T18:53:51.498Z ERROR [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Lease reconciliation failed for run 1
+java.lang.RuntimeException: db down for run 1
+	at com.samruddhi.scheduler.scheduler.LeaseReconciler.reconcileOne(LeaseReconciler.java:177)
+	at com.samruddhi.scheduler.scheduler.LeaseReconciler.lambda$reconcile$0(LeaseReconciler.java:101)
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:137)
+	at com.samruddhi.scheduler.scheduler.LeaseReconciler.reconcile(LeaseReconciler.java:101)
+	at com.samruddhi.scheduler.scheduler.LeaseReconcilerTest.lambda$failuresDoNotAbortTheLoop$0(LeaseReconcilerTest.java:230)
+	at org.junit.jupiter.api.AssertDoesNotThrow.assertDoesNotThrow(AssertDoesNotThrow.java:52)
+	at org.junit.jupiter.api.AssertDoesNotThrow.assertDoesNotThrow(AssertDoesNotThrow.java:39)
+	at org.junit.jupiter.api.Assertions.assertDoesNotThrow(Assertions.java:3295)
+	at com.samruddhi.scheduler.scheduler.LeaseReconcilerTest.failuresDoNotAbortTheLoop(LeaseReconcilerTest.java:230)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:701)
+	at org.junit.platform.commons.support.ReflectionSupport.invokeMethod(ReflectionSupport.java:502)
+	at org.junit.jupiter.engine.support.MethodReflectionUtils.invoke(MethodReflectionUtils.java:45)
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:61)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:124)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:163)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:148)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:123)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:105)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:99)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:66)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:47)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:39)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:104)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:98)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invokeVoid(InterceptingExecutableInvoker.java:71)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$0(TestMethodTestDescriptor.java:219)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:215)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:157)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:70)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:176)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:36)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:52)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:58)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:246)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:218)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:179)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:108)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:66)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:157)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:65)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:125)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:114)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58)
+	at org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$2(InterceptingLauncher.java:57)
+	at org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25)
+	at org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:56)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.apache.maven.surefire.api.util.ReflectionUtils.invokeMethodWithArray(ReflectionUtils.java:125)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithCancellationToken(LauncherAdapter.java:68)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:54)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:203)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:168)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:136)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+2026-12-25T18:53:51.502Z  WARN [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Requeued expired run 2 (attempts=1/4, nextAttemptAt=2026-12-25T18:54:06.489140)
+2026-12-25T18:53:51.502Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Reconciler processed 2 expired run(s): 1 requeued, 0 exhausted, 0 skipped (raced)
+2026-12-25T18:53:51.531Z  INFO [           main] [] c.s.scheduler.scheduler.LeaseReconciler  : Starting lease reconciliation tick (batch size=50)
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.700 s -- in com.samruddhi.scheduler.scheduler.LeaseReconcilerTest
+[INFO] Running com.samruddhi.scheduler.scheduler.OccurrenceKeyGeneratorTest
+2026-12-25T18:53:51.576Z  WARN [           main] [] c.s.s.scheduler.OccurrenceKeyGenerator   : Invalid cron expression 'not-a-cron'
+2026-12-25T18:53:51.611Z  WARN [           main] [] c.s.s.scheduler.OccurrenceKeyGenerator   : Invalid interval 0 SECONDS: intervalValue must be >= 1
+2026-12-25T18:53:51.613Z  WARN [           main] [] c.s.s.scheduler.OccurrenceKeyGenerator   : Invalid interval 5 null: intervalValue and intervalUnit are required for INTERVAL jobs
+2026-12-25T18:53:51.616Z  WARN [           main] [] c.s.s.scheduler.OccurrenceKeyGenerator   : Invalid interval 100000 DAYS: Interval must not exceed 10 years
+2026-12-25T18:53:51.624Z  WARN [           main] [] c.s.s.scheduler.OccurrenceKeyGenerator   : Invalid timezone 'Mars/Olympus', falling back to UTC
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.086 s -- in com.samruddhi.scheduler.scheduler.OccurrenceKeyGeneratorTest
+[INFO] Running com.samruddhi.scheduler.scheduler.RetryPollerScopeTest
+2026-12-25T18:53:51.873Z ERROR [           main] [] c.s.scheduler.scheduler.RetryPoller      : Retry poll failed
+java.lang.RuntimeException: db down
+	at com.samruddhi.scheduler.service.JobRunService.dueRetries(JobRunService.java:284)
+	at com.samruddhi.scheduler.scheduler.RetryPoller.poll(RetryPoller.java:82)
+	at com.samruddhi.scheduler.scheduler.RetryPollerScopeTest.pollLoopFailureIncrementsMetric(RetryPollerScopeTest.java:103)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:701)
+	at org.junit.platform.commons.support.ReflectionSupport.invokeMethod(ReflectionSupport.java:502)
+	at org.junit.jupiter.engine.support.MethodReflectionUtils.invoke(MethodReflectionUtils.java:45)
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:61)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:124)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:163)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:148)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:123)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:105)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:99)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:66)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:47)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:39)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:104)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:98)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invokeVoid(InterceptingExecutableInvoker.java:71)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$0(TestMethodTestDescriptor.java:219)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:215)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:157)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:70)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:176)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:36)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:52)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:58)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:246)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:218)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:179)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:108)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:66)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:157)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:65)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:125)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:114)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58)
+	at org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$2(InterceptingLauncher.java:57)
+	at org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25)
+	at org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:56)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.apache.maven.surefire.api.util.ReflectionUtils.invokeMethodWithArray(ReflectionUtils.java:125)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithCancellationToken(LauncherAdapter.java:68)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:54)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:203)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:168)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:136)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+2026-12-25T18:53:51.890Z  INFO [           main] [] c.s.scheduler.scheduler.RetryPoller      : Retry poll: 1 run(s) due
+2026-12-25T18:53:51.913Z  INFO [           main] [] c.s.scheduler.scheduler.RetryPoller      : Retry poll: 1 run(s) due
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.291 s -- in com.samruddhi.scheduler.scheduler.RetryPollerScopeTest
+[INFO] Running com.samruddhi.scheduler.scheduler.ScheduleEvaluatorTest
+2026-12-25T18:53:51.930Z DEBUG [           main] [] c.s.s.scheduler.ScheduleEvaluator        : Job ny - cursor=2026-12-23T18:53:51.929765, nextSlot=2026-12-24T09:00-05:00[America/New_York], due=true
+2026-12-25T18:53:51.931Z DEBUG [           main] [] c.s.s.scheduler.ScheduleEvaluator        : Job ny-future - cursor=2026-12-25T18:53:51.929765, nextSlot=2026-12-26T09:00-05:00[America/New_York], due=false
+2026-12-25T18:53:51.936Z DEBUG [           main] [] c.s.s.scheduler.ScheduleEvaluator        : Job cursor - cursor=2026-12-25T18:51:51.935985300, nextSlot=2026-12-25T18:52Z[UTC], due=true
+2026-12-25T18:53:51.941Z DEBUG [           main] [] c.s.s.scheduler.ScheduleEvaluator        : Job iv - cursor=2026-12-25T18:52:51.940251500, nextSlot=2026-12-25T18:57:51Z[UTC], due=false
+2026-12-25T18:53:51.943Z DEBUG [           main] [] c.s.s.scheduler.ScheduleEvaluator        : Job iv - cursor=2026-12-25T18:47:51.943256800, nextSlot=2026-12-25T18:52:51Z[UTC], due=true
+2026-12-25T18:53:51.952Z  WARN [           main] [] c.s.s.scheduler.OccurrenceKeyGenerator   : Invalid interval null null: intervalValue and intervalUnit are required for INTERVAL jobs
+2026-12-25T18:53:51.952Z  WARN [           main] [] c.s.s.scheduler.ScheduleEvaluator        : Could not compute next slot for job iv (type=INTERVAL)
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in com.samruddhi.scheduler.scheduler.ScheduleEvaluatorTest
+[INFO] Running com.samruddhi.scheduler.scheduler.WorkerHealthMonitorTest
+2026-12-25T18:53:51.976Z  WARN [           main] [] c.s.s.scheduler.WorkerHealthMonitor      : Worker w liveness STALE (heartbeat age 120s, status=DRAINING)
+2026-12-25T18:53:51.976Z  INFO [           main] [] c.s.s.scheduler.WorkerHealthMonitor      : Health monitor: 1 worker(s) demoted
+2026-12-25T18:53:51.984Z  WARN [           main] [] c.s.s.scheduler.WorkerHealthMonitor      : Worker w liveness STALE (heartbeat age 120s, status=INACTIVE)
+2026-12-25T18:53:51.984Z  INFO [           main] [] c.s.s.scheduler.WorkerHealthMonitor      : Health monitor: 1 worker(s) demoted
+2026-12-25T18:53:51.990Z DEBUG [           main] [] c.s.s.scheduler.WorkerHealthMonitor      : Health monitor: all enabled workers fresh
+2026-12-25T18:53:51.999Z  WARN [           main] [] c.s.s.scheduler.WorkerHealthMonitor      : Worker w liveness OFFLINE (heartbeat age 400s, status=INACTIVE)
+2026-12-25T18:53:52.000Z  INFO [           main] [] c.s.s.scheduler.WorkerHealthMonitor      : Health monitor: 1 worker(s) demoted
+2026-12-25T18:53:52.007Z DEBUG [           main] [] c.s.s.scheduler.WorkerHealthMonitor      : Health monitor: all enabled workers fresh
+2026-12-25T18:53:52.013Z  WARN [           main] [] c.s.s.scheduler.WorkerHealthMonitor      : Worker w liveness OFFLINE (heartbeat age 400s, status=INACTIVE)
+2026-12-25T18:53:52.014Z  INFO [           main] [] c.s.s.scheduler.WorkerHealthMonitor      : Health monitor: 1 worker(s) demoted
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.060 s -- in com.samruddhi.scheduler.scheduler.WorkerHealthMonitorTest
+[INFO] Running com.samruddhi.scheduler.service.AuditServiceTest
+2026-12-25T18:53:52.309Z  INFO [           main] [] AUDIT                                    : actor=tester action=job.pause resource=job:2 detail=null
+2026-12-25T18:53:52.318Z  INFO [           main] [req-12345678] AUDIT                                    : actor=system action=job.resume resource=job:3 detail=null
+2026-12-25T18:53:52.330Z  INFO [           main] [] AUDIT                                    : actor=system action=job.update resource=job:4 detail=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...[truncated]
+2026-12-25T18:53:52.332Z  INFO [           main] [] AUDIT                                    : actor=system action=job.update resource=job:4 detail=password=*** xxxxxxxxxx
+2026-12-25T18:53:52.338Z  INFO [           main] [] AUDIT                                    : actor=system action=job.resume resource=job:3 detail=null
+2026-12-25T18:53:52.350Z  INFO [           main] [] AUDIT                                    : actor=ops-user action=run.cancel resource=run:5 detail=null
+2026-12-25T18:53:52.360Z  INFO [           main] [] AUDIT                                    : actor=system action=job.create resource=job:1 detail=null
+2026-12-25T18:53:52.390Z  INFO [           main] [] AUDIT                                    : actor=system action=run.trigger resource=run:7 detail=password=*** url=http://x
+2026-12-25T18:53:52.398Z  INFO [           main] [] AUDIT                                    : actor=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa action=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb resource=cccccccccccccccccccccccccccccccccccccccc:1 detail=null
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.382 s -- in com.samruddhi.scheduler.service.AuditServiceTest
+[INFO] Running com.samruddhi.scheduler.service.AuthServiceTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.458 s -- in com.samruddhi.scheduler.service.AuthServiceTest
+[INFO] Running com.samruddhi.scheduler.service.FailureClassifierTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.052 s -- in com.samruddhi.scheduler.service.FailureClassifierTest
+[INFO] Running com.samruddhi.scheduler.service.JobRunServiceTest
+2026-12-25T18:53:53.219Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=false, attemptNumber=3)
+2026-12-25T18:53:53.235Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Run 1 status updated to EXHAUSTED
+2026-12-25T18:53:53.245Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=true, attemptNumber=1)
+2026-12-25T18:53:53.247Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Run 1 converged to CANCELLED after cancel-requested ack
+2026-12-25T18:53:53.259Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Consuming legacy-dispatched run 1
+2026-12-25T18:53:53.260Z DEBUG [           main] [] c.s.scheduler.service.JobRunService      : Run 1 not in QUEUED status, skipping legacy dispatch consumption
+2026-12-25T18:53:53.271Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=true, attemptNumber=1)
+2026-12-25T18:53:53.272Z  WARN [           main] [] c.s.scheduler.service.JobRunService      : Duplicate ack for run 1 attempt 1 ignored (idempotent)
+2026-12-25T18:53:53.286Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Run created: 1 for job 9 occurrence k
+2026-12-25T18:53:53.295Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=true, attemptNumber=1)
+2026-12-25T18:53:53.296Z  WARN [           main] [] c.s.scheduler.service.JobRunService      : Stale lease ack rejected for run 1 (fencing/token mismatch, nothing recorded)
+2026-12-25T18:53:53.307Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=true, attemptNumber=1)
+2026-12-25T18:53:53.308Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Run 1 completed successfully
+2026-12-25T18:53:53.308Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Run 1 status updated to SUCCEEDED
+2026-12-25T18:53:53.310Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=false, attemptNumber=1)
+2026-12-25T18:53:53.311Z  WARN [           main] [] c.s.scheduler.service.JobRunService      : Stale lease ack rejected for run 1 (fencing/token mismatch, nothing recorded)
+2026-12-25T18:53:53.333Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=true, attemptNumber=1)
+2026-12-25T18:53:53.333Z  WARN [           main] [] c.s.scheduler.service.JobRunService      : Ack rejected for run 1 (status=SUCCEEDED, not RUNNING)
+2026-12-25T18:53:53.351Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=true, attemptNumber=1)
+2026-12-25T18:53:53.353Z  WARN [           main] [] c.s.scheduler.service.JobRunService      : Duplicate attempt row for run 1 attempt 1 ignored (idempotent)
+2026-12-25T18:53:53.363Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Consuming legacy-dispatched run 1
+2026-12-25T18:53:53.363Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Consumed legacy-dispatched run 1 (outcome lives in job_execution)
+2026-12-25T18:53:53.375Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=true, attemptNumber=2)
+2026-12-25T18:53:53.375Z  WARN [           main] [] c.s.scheduler.service.JobRunService      : Stale lease ack rejected for run 1 (fencing/token mismatch, nothing recorded)
+2026-12-25T18:53:53.385Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=false, attemptNumber=1)
+2026-12-25T18:53:53.388Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Run 1 status updated to FAILED
+2026-12-25T18:53:53.401Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=true, attemptNumber=1)
+2026-12-25T18:53:53.417Z DEBUG [           main] [] c.s.scheduler.service.JobRunService      : Run already exists for job 9 occurrence k
+2026-12-25T18:53:53.436Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=false, attemptNumber=1)
+2026-12-25T18:53:53.441Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Run 1 status updated to QUEUED
+2026-12-25T18:53:53.452Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=true, attemptNumber=1)
+2026-12-25T18:53:53.454Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Run 1 completed successfully
+2026-12-25T18:53:53.454Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Run 1 status updated to SUCCEEDED
+2026-12-25T18:53:53.465Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Recording attempt result for run 1 (success=false, attemptNumber=1)
+2026-12-25T18:53:53.469Z  INFO [           main] [] c.s.scheduler.service.JobRunService      : Run 1 status updated to QUEUED
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.535 s -- in com.samruddhi.scheduler.service.JobRunServiceTest
+[INFO] Running com.samruddhi.scheduler.service.JobServiceSchedulingTest
+[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.764 s -- in com.samruddhi.scheduler.service.JobServiceSchedulingTest
+[INFO] Running com.samruddhi.scheduler.service.JobServiceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.094 s -- in com.samruddhi.scheduler.service.JobServiceTest
+[INFO] Running com.samruddhi.scheduler.service.LeaseClaimServiceTest
+2026-12-25T18:53:54.355Z  INFO [           main] [] c.s.scheduler.service.LeaseClaimService  : Claimed run 1 for worker w (fencing=1, attempt=1)
+2026-12-25T18:53:54.364Z  INFO [           main] [] c.s.scheduler.service.LeaseClaimService  : Claimed run 1 for worker w (fencing=1, attempt=1)
+2026-12-25T18:53:54.365Z  INFO [           main] [] c.s.scheduler.service.LeaseClaimService  : Released unsent claim for run 1 (slot 1 restored)
+2026-12-25T18:53:54.366Z DEBUG [           main] [] c.s.scheduler.service.LeaseClaimService  : Overlap race lost for run 1 (job 9), claim rolled back
+2026-12-25T18:53:54.373Z  WARN [           main] [] c.s.scheduler.service.LeaseClaimService  : Lease renew rejected for run 1 (stale token)
+2026-12-25T18:53:54.395Z  WARN [           main] [] c.s.scheduler.service.LeaseClaimService  : Unsent-release rejected for run 1 (not owner)
+2026-12-25T18:53:54.407Z  WARN [           main] [] c.s.scheduler.service.LeaseClaimService  : Lease renew rejected for run 1 (status=QUEUED, not RUNNING)
+2026-12-25T18:53:54.416Z DEBUG [           main] [] c.s.scheduler.service.LeaseClaimService  : Claim rejected for run 1: worker w not healthy/capable/capacity-available
+2026-12-25T18:53:54.418Z DEBUG [           main] [] c.s.scheduler.service.LeaseClaimService  : Claim rejected for run 1: worker w not healthy/capable/capacity-available
+2026-12-25T18:53:54.419Z DEBUG [           main] [] c.s.scheduler.service.LeaseClaimService  : Claim rejected for run 1: worker w not healthy/capable/capacity-available
+2026-12-25T18:53:54.425Z  INFO [           main] [] c.s.scheduler.service.LeaseClaimService  : Released unsent claim for run 1 (slot 1 restored)
+2026-12-25T18:53:54.433Z DEBUG [           main] [] c.s.scheduler.service.LeaseClaimService  : Claim rejected for run 1: worker w not healthy/capable/capacity-available
+2026-12-25T18:53:54.442Z  WARN [           main] [] c.s.scheduler.service.LeaseClaimService  : Unsent-release rejected for run 1 (attempt 1 already recorded)
+2026-12-25T18:53:54.449Z DEBUG [           main] [] c.s.scheduler.service.LeaseClaimService  : Claim rejected for run 1: worker w not healthy/capable/capacity-available
+2026-12-25T18:53:54.458Z  INFO [           main] [] c.s.scheduler.service.LeaseClaimService  : Claimed run 1 for worker w (fencing=1, attempt=1)
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.124 s -- in com.samruddhi.scheduler.service.LeaseClaimServiceTest
+[INFO] Running com.samruddhi.scheduler.service.LeaseRenewerTest
+2026-12-25T18:53:55.490Z  INFO [ase-renew-run-9] [] c.s.scheduler.service.LeaseRenewer       : Lease renewal active for run 9
+2026-12-25T18:53:56.497Z DEBUG [ase-renew-run-9] [] c.s.scheduler.service.LeaseRenewer       : Lease renewed for run 9 (2 total)
+2026-12-25T18:53:56.560Z DEBUG [           main] [] c.s.scheduler.service.LeaseRenewer       : Lease renewal stopped for run 9
+2026-12-25T18:53:57.576Z  WARN [ase-renew-run-5] [] c.s.scheduler.service.LeaseRenewer       : Lease renewal failed for run 5 (will retry next tick)
+java.lang.RuntimeException: db blip
+	at com.samruddhi.scheduler.service.LeaseRenewerTest.lambda$renewalErrorsAreLoggedAndRetried$2(LeaseRenewerTest.java:76)
+	at org.mockito.internal.stubbing.StubbedInvocationMatcher.answer(StubbedInvocationMatcher.java:42)
+	at org.mockito.internal.handler.MockHandlerImpl.handle(MockHandlerImpl.java:103)
+	at org.mockito.internal.handler.NullResultGuardian.handle(NullResultGuardian.java:29)
+	at org.mockito.internal.handler.InvocationNotifierHandler.handle(InvocationNotifierHandler.java:34)
+	at org.mockito.internal.creation.bytebuddy.access.MockMethodInterceptor.doIntercept(MockMethodInterceptor.java:84)
+	at org.mockito.internal.creation.bytebuddy.MockMethodAdvice.handle(MockMethodAdvice.java:136)
+	at com.samruddhi.scheduler.service.LeaseClaimService.renewLease(LeaseClaimService.java:232)
+	at com.samruddhi.scheduler.service.LeaseRenewer.renewOnce(LeaseRenewer.java:86)
+	at com.samruddhi.scheduler.service.LeaseRenewer.lambda$start$1(LeaseRenewer.java:63)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
+	at java.base/java.util.concurrent.FutureTask.runAndReset(FutureTask.java:305)
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:305)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+2026-12-25T18:53:58.568Z  INFO [ase-renew-run-5] [] c.s.scheduler.service.LeaseRenewer       : Lease renewal active for run 5
+2026-12-25T18:53:58.630Z DEBUG [           main] [] c.s.scheduler.service.LeaseRenewer       : Lease renewal stopped for run 5
+2026-12-25T18:53:59.648Z  INFO [ase-renew-run-3] [] c.s.scheduler.service.LeaseRenewer       : Lease renewal active for run 3
+2026-12-25T18:53:59.725Z DEBUG [           main] [] c.s.scheduler.service.LeaseRenewer       : Lease renewal stopped for run 3
+2026-12-25T18:54:02.250Z  WARN [ase-renew-run-7] [] c.s.scheduler.service.LeaseRenewer       : Lease for run 7 superseded during execution; renewals stopped
+2026-12-25T18:54:03.835Z DEBUG [           main] [] c.s.scheduler.service.LeaseRenewer       : Lease renewal stopped for run 7
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.363 s -- in com.samruddhi.scheduler.service.LeaseRenewerTest
+[INFO] Running com.samruddhi.scheduler.service.MonitoringServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.samruddhi.scheduler.service.MonitoringServiceTest
+[INFO] Running com.samruddhi.scheduler.service.RetryPolicyTest
+2026-12-25T18:54:03.882Z  WARN [           main] [] c.s.scheduler.service.RetryPolicy        : Retry deadline overflow for delay=9223372036854775807s; clamping to LocalDateTime.MAX
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in com.samruddhi.scheduler.service.RetryPolicyTest
+[INFO] Running com.samruddhi.scheduler.service.RetryServiceTest
+2026-12-25T18:54:03.887Z DEBUG [           main] [] c.s.scheduler.service.RetryService       : Retry check for job j : attempt 3 of 3 allowed=false
+2026-12-25T18:54:03.888Z DEBUG [           main] [] c.s.scheduler.service.RetryService       : Retry check for job j : attempt 4 of 3 allowed=false
+2026-12-25T18:54:03.889Z DEBUG [           main] [] c.s.scheduler.service.RetryService       : Retry check for job j : attempt 0 of null allowed=false
+2026-12-25T18:54:03.892Z DEBUG [           main] [] c.s.scheduler.service.RetryService       : Retry check for job j : attempt 0 of 3 allowed=true
+2026-12-25T18:54:03.892Z DEBUG [           main] [] c.s.scheduler.service.RetryService       : Retry check for job j : attempt 2 of 3 allowed=true
+2026-12-25T18:54:03.893Z DEBUG [           main] [] c.s.scheduler.service.RetryService       : Retry check for job j : attempt 0 of 1 allowed=true
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.samruddhi.scheduler.service.RetryServiceTest
+[INFO] Running com.samruddhi.scheduler.service.RunOpsServiceTest
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.431 s -- in com.samruddhi.scheduler.service.RunOpsServiceTest
+[INFO] Running com.samruddhi.scheduler.service.ScheduleServiceTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in com.samruddhi.scheduler.service.ScheduleServiceTest
+[INFO] Running com.samruddhi.scheduler.service.SchedulingServiceTest
+2026-12-25T18:54:04.372Z  INFO [           main] [] c.s.scheduler.service.SchedulingService  : Job iv misfire (null, effective=CATCH_UP): skipped 3 of 5 due slots, latest interval:UTC:20261225T184404
+2026-12-25T18:54:04.420Z  INFO [           main] [] c.s.scheduler.service.SchedulingService  : Job j misfire (null, effective=LATEST_ONLY): skipped 59 of 60 due slots, latest cron:UTC:20261225T185400
+2026-12-25T18:54:04.427Z  INFO [           main] [] c.s.scheduler.service.SchedulingService  : Job iv backlog exceeded 3 slots under LATEST_ONLY: skipped 4 and cursor reset to now
+2026-12-25T18:54:04.469Z  INFO [           main] [] c.s.scheduler.service.SchedulingService  : Job j misfire (RUN_ONCE, effective=LATEST_ONLY): skipped 59 of 60 due slots, latest cron:UTC:20261225T185400
+2026-12-25T18:54:04.494Z  INFO [           main] [] c.s.scheduler.service.SchedulingService  : Job iv backlog too old (latest 2026-12-25T16:54:04Z < cutoff 2026-12-25T17:54:04.492763600Z): skipped 3 slots, cursor reset to now
+2026-12-25T18:54:04.536Z  INFO [           main] [] c.s.scheduler.service.SchedulingService  : Job j misfire (null, effective=SKIP): skipped 60 of 60 due slots, latest cron:UTC:20261225T185400
+2026-12-25T18:54:04.572Z  INFO [           main] [] c.s.scheduler.service.SchedulingService  : Job j misfire (null, effective=LATEST_ONLY): skipped 59 of 60 due slots, latest cron:UTC:20261225T185400
+2026-12-25T18:54:04.573Z DEBUG [           main] [] c.s.scheduler.service.SchedulingService  : Job j deferred (overlap=false, active run present)
+2026-12-25T18:54:04.750Z DEBUG [           main] [] c.s.scheduler.service.SchedulingService  : Cursor lock busy for job 9, skipping tick
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.389 s -- in com.samruddhi.scheduler.service.SchedulingServiceTest
+[INFO] Running com.samruddhi.scheduler.service.StatusMapperTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.samruddhi.scheduler.service.StatusMapperTest
+[INFO] Running com.samruddhi.scheduler.service.TokenServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.183 s -- in com.samruddhi.scheduler.service.TokenServiceTest
+[INFO] Running com.samruddhi.scheduler.service.WorkerExecutionServiceTest
+2026-12-25T18:54:05.343Z  INFO [           main] [] c.s.s.service.WorkerExecutionService     : Worker received execution request. jobId=9, executionId=5
+2026-12-25T18:54:05.344Z  INFO [           main] [] c.s.s.service.WorkerExecutionService     : Executing job j of type API
+2026-12-25T18:54:05.344Z  INFO [           main] [] c.s.s.service.WorkerExecutionService     : Selected executor JobExecutor$MockitoMock$FhOwLhzw for job j
+2026-12-25T18:54:05.345Z  INFO [           main] [] c.s.s.service.WorkerExecutionService     : Job j executed successfully
+2026-12-25T18:54:05.480Z  INFO [           main] [] c.s.s.service.WorkerExecutionService     : Worker received execution request. jobId=9, executionId=null
+2026-12-25T18:54:05.480Z  INFO [           main] [] c.s.s.service.WorkerExecutionService     : Executing job j of type API
+2026-12-25T18:54:05.480Z  INFO [           main] [] c.s.s.service.WorkerExecutionService     : Selected executor JobExecutor$MockitoMock$FhOwLhzw for job j
+2026-12-25T18:54:05.483Z  INFO [           main] [] c.s.s.service.WorkerExecutionService     : Worker received execution request. jobId=9, executionId=null
+2026-12-25T18:54:05.484Z  INFO [           main] [] c.s.s.service.WorkerExecutionService     : Executing job j of type API
+2026-12-25T18:54:05.485Z  INFO [           main] [] c.s.s.service.WorkerExecutionService     : Selected executor JobExecutor$MockitoMock$FhOwLhzw for job j
+2026-12-25T18:54:05.486Z  INFO [           main] [] c.s.s.service.WorkerExecutionService     : Job j executed successfully
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.527 s -- in com.samruddhi.scheduler.service.WorkerExecutionServiceTest
+[INFO] Running com.samruddhi.scheduler.service.WorkerSelectionServiceTest
+2026-12-25T18:54:05.495Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker any for execution
+2026-12-25T18:54:05.500Z DEBUG [           main] [] c.s.s.service.WorkerSelectionService     : No healthy compatible worker with capacity for type null
+2026-12-25T18:54:05.502Z DEBUG [           main] [] c.s.s.service.WorkerSelectionService     : No healthy compatible worker with capacity for type DATABASE
+2026-12-25T18:54:05.505Z DEBUG [           main] [] c.s.s.service.WorkerSelectionService     : No healthy compatible worker with capacity for type null
+2026-12-25T18:54:05.508Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker w1 for execution
+2026-12-25T18:54:05.509Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker w2 for execution
+2026-12-25T18:54:05.509Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker w3 for execution
+2026-12-25T18:54:05.509Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker w1 for execution
+2026-12-25T18:54:05.512Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker script for execution
+2026-12-25T18:54:05.512Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker api for execution
+2026-12-25T18:54:05.515Z DEBUG [           main] [] c.s.s.service.WorkerSelectionService     : No healthy compatible worker with capacity for type null
+2026-12-25T18:54:05.518Z DEBUG [           main] [] c.s.s.service.WorkerSelectionService     : No healthy compatible worker with capacity for type null
+2026-12-25T18:54:05.520Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker solo for execution
+2026-12-25T18:54:05.520Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker solo for execution
+2026-12-25T18:54:05.522Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker w2 for execution
+2026-12-25T18:54:05.522Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker w2 for execution
+2026-12-25T18:54:05.526Z  INFO [           main] [] c.s.s.service.WorkerSelectionService     : Selected worker free for execution
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s -- in com.samruddhi.scheduler.service.WorkerSelectionServiceTest
+[INFO] Running com.samruddhi.scheduler.service.WorkerServiceTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s -- in com.samruddhi.scheduler.service.WorkerServiceTest
+[INFO] Running com.samruddhi.scheduler.util.RedactionUtilTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.samruddhi.scheduler.util.RedactionUtilTest
+[INFO] Running com.samruddhi.scheduler.worker.ApiJobExecutorTest
+2026-12-25T18:54:05.681Z  INFO [           main] [] c.s.scheduler.worker.ApiJobExecutor      : API executor calling GET http://localhost:62155/slow idempotencyKey=- timeout=1s
+2026-12-25T18:54:06.816Z  INFO [           main] [] c.s.scheduler.worker.ApiJobExecutor      : API executor calling GET http://localhost:62157/ok idempotencyKey=- timeout=10s
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.310 s -- in com.samruddhi.scheduler.worker.ApiJobExecutorTest
+[INFO] Running com.samruddhi.scheduler.worker.ExecutorGuardTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.samruddhi.scheduler.worker.ExecutorGuardTest
+[INFO] Running com.samruddhi.scheduler.worker.OutboundHttpPolicyTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.samruddhi.scheduler.worker.OutboundHttpPolicyTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 423, Failures: 0, Errors: 0, Skipped: 24
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  01:30 min
+[INFO] Finished at: 2026-12-26T00:24:08+05:30
+[INFO] ------------------------------------------------------------------------

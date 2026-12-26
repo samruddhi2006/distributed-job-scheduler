@@ -1,5 +1,6 @@
 package com.samruddhi.scheduler.metrics;
 
+import com.samruddhi.scheduler.entity.FailureCategory;
 import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.entity.Worker;
 import com.samruddhi.scheduler.entity.WorkerStatus;
@@ -14,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
@@ -91,5 +93,77 @@ class SchedulerMetricsTest {
         assertEquals(0.0, registry.get("scheduler.workers.queued_runs").gauge().value());
         assertEquals(0.0, registry.get("scheduler.workers.active").gauge().value());
         assertEquals(0.0, registry.get("scheduler.workers.max_heartbeat_age_seconds").gauge().value());
+    }
+
+    @Test
+    void retryingGaugeCountsQueuedRunsWithPriorAttempts() {
+        when(runRepository.countByStatusAndAttemptCountGreaterThan(RunStatus.QUEUED, 0)).thenReturn(3L);
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        metrics(registry);
+
+        assertEquals(3.0, registry.get("scheduler.retries.running").gauge().value());
+    }
+
+    @Test
+    void deadLetterGaugeCountsDeadLetteredRows() {
+        when(runRepository.countByDeadLetteredAtIsNotNull()).thenReturn(4L);
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        metrics(registry);
+
+        assertEquals(4.0, registry.get("scheduler.dead_letters.count").gauge().value());
+    }
+
+    @Test
+    void failureAndDeadLetterCountersUseBoundedCategoryAndReasonTags() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        SchedulerMetrics m = metrics(registry);
+
+        m.failureClassified(FailureCategory.TIMEOUT);
+        m.failureClassified(null);
+        m.deadLettered(FailureCategory.PERMANENT, false);
+        m.deadLettered(null, true);
+        m.retryScheduled();
+        m.retriesExhausted();
+        m.manualRetry(true);
+
+        assertEquals(1.0, registry.get("scheduler.failures").tag("category", "TIMEOUT").counter().count());
+        assertEquals(1.0, registry.get("scheduler.failures").tag("category", "UNKNOWN").counter().count());
+        assertEquals(1.0, registry.get("scheduler.dead_letters")
+                .tag("category", "PERMANENT").tag("reason", "non_retryable").counter().count());
+        assertEquals(1.0, registry.get("scheduler.dead_letters")
+                .tag("category", "UNKNOWN").tag("reason", "exhausted").counter().count());
+        assertEquals(1.0, registry.get("scheduler.retries.scheduled").counter().count());
+        assertEquals(1.0, registry.get("scheduler.retries.exhausted").counter().count());
+        assertEquals(1.0, registry.get("scheduler.manual.retries").counter().count());
+        assertEquals(1.0, registry.get("scheduler.manual.retry_overrides").counter().count());
+    }
+
+    @Test
+    void allSchedulerMetersUseOnlyBoundedTagKeys() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        SchedulerMetrics m = metrics(registry);
+        m.attemptFailed();
+        m.sendFailureUnsent();
+        m.failureClassified(FailureCategory.TRANSIENT);
+        m.deadLettered(FailureCategory.TRANSIENT, true);
+
+        Set<String> allowed = Set.of("outcome", "classification", "category", "reason", "phi");
+        registry.getMeters().stream()
+                .filter(meter -> meter.getId().getName().startsWith("scheduler."))
+                .forEach(meter -> meter.getId().getTags().forEach(tag ->
+                        assertTrue(allowed.contains(tag.getKey()),
+                                "Unexpected tag key '" + tag.getKey() + "' on " + meter.getId().getName())));
+    }
+
+    @Test
+    void claimAndExecutionTimersRecordDurations() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        SchedulerMetrics m = metrics(registry);
+
+        m.stopClaimTimer(m.startClaimTimer());
+        m.stopExecutionTimer(m.startExecutionTimer());
+
+        assertEquals(1L, registry.get("scheduler.claim.duration.seconds").timer().count());
+        assertEquals(1L, registry.get("scheduler.execution.duration.seconds").timer().count());
     }
 }

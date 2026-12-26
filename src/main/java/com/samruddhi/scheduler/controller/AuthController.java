@@ -8,6 +8,7 @@ import com.samruddhi.scheduler.dto.SignupRequest;
 import com.samruddhi.scheduler.dto.UserResponse;
 import com.samruddhi.scheduler.service.AuthService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -22,6 +23,7 @@ import java.time.LocalDateTime;
  */
 @RestController
 @RequestMapping("/auth")
+@SecurityRequirements({})
 public class AuthController {
 
     private final AuthService authService;

@@ -28,16 +28,26 @@ export class ApiError extends Error {
 
 export type JobStatus = 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'FAILED'
 export type JobType = 'API' | 'SCRIPT' | 'DATABASE'
-export type RunStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED'
+export type ScheduleType = 'CRON' | 'INTERVAL' | 'ONCE'
+export type IntervalUnit = 'SECONDS' | 'MINUTES' | 'HOURS' | 'DAYS'
+export type WorkerLiveness = 'ONLINE' | 'STALE' | 'OFFLINE' | 'UNKNOWN'
+export type RunStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'EXHAUSTED' | 'CANCELLED'
 export type AttemptStatus = 'CLAIMED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'TIMED_OUT'
-export type WorkerStatus = 'ACTIVE' | 'INACTIVE' | 'OFFLINE'
+export type WorkerStatus = 'ACTIVE' | 'INACTIVE' | 'OFFLINE' | 'DRAINING'
+export type FailureCategory =
+  | 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'WORKER_UNAVAILABLE' | 'LEASE_EXPIRED'
+  | 'EXECUTION_ERROR' | 'CONFIGURATION_ERROR' | 'VALIDATION_ERROR' | 'CANCELLED' | 'UNKNOWN'
 
 export interface Job {
   id: number
   name: string
   description?: string | null
   type: JobType
-  scheduleExpression: string
+  scheduleType?: ScheduleType | null
+  scheduleExpression?: string | null
+  intervalValue?: number | null
+  intervalUnit?: IntervalUnit | null
+  runAt?: string | null
   status: JobStatus
   maxRetries?: number
   retryDelaySeconds?: number
@@ -72,16 +82,32 @@ export interface CreateJobPayload {
 export interface JobRun {
   id: number
   jobId: number
+  jobName?: string | null
+  jobStatus?: JobStatus | null
+  jobPriority?: number | null
   occurrenceKey: string
   status: RunStatus
+  publicStatus?: string | null
   attemptCount: number
   maxAttempts: number
   nextAttemptAt?: string | null
   ownerWorkerId?: number | null
+  ownerWorkerName?: string | null
+  leaseExpiresAt?: string | null
+  leaseExpired?: boolean | null
   fencing?: number
   cancelRequested?: boolean
+  queuePosition?: number | null
+  eligible?: boolean | null
+  blockReason?: string | null
   failureReason?: string | null
+  failureCategory?: FailureCategory | null
+  deadLettered?: boolean | null
+  deadLetteredAt?: string | null
+  deadLetterReason?: string | null
   durationMs?: number | null
+  startedAt?: string | null
+  endedAt?: string | null
   createdAt?: string
   updatedAt?: string
 }
@@ -94,6 +120,12 @@ export interface JobAttempt {
   status: AttemptStatus
   output?: string | null
   error?: string | null
+  failureCategory?: FailureCategory | null
+  retryDecision?: string | null
+  retryDelaySeconds?: number | null
+  nextRetryAt?: string | null
+  leaseExpired?: boolean | null
+  errorCode?: string | null
   startedAt?: string | null
   endedAt?: string | null
 }
@@ -105,6 +137,10 @@ export interface AttemptSummary {
   attemptNumber: number
   workerId?: number | null
   status: AttemptStatus
+  failureCategory?: FailureCategory | null
+  retryDecision?: string | null
+  leaseExpired?: boolean | null
+  errorCode?: string | null
   startedAt?: string | null
   endedAt?: string | null
   durationMs?: number | null
@@ -116,7 +152,16 @@ export interface Worker {
   host: string
   port: number
   status: WorkerStatus
+  enabled?: boolean
+  draining?: boolean
+  liveness?: WorkerLiveness
+  heartbeatAgeSeconds?: number | null
   lastHeartbeat?: string | null
+  capabilities?: string | null
+  softwareVersion?: string | null
+  maxConcurrency?: number | null
+  createdAt?: string | null
+  updatedAt?: string | null
 }
 
 export interface LegacyExecution {
@@ -177,13 +222,134 @@ export interface MonitoringSummary {
   jobsByStatus: Record<string, number>
   runsByStatus: Record<string, number>
   queuedRuns: number
+  pendingRuns: number
+  retryingRuns: number
   runningRuns: number
   oldestDueAgeSeconds: number
   workersActive: number
   workersInactive: number
+  workersDraining: number
   workersOffline: number
+  deadLetteredRuns: number
   maxHeartbeatAgeSeconds: number
   serverTime: string
   uptimeMillis: number
   dispatchMode: string
+}
+
+export interface QueueJobSummary {
+  jobId: number
+  jobName: string
+  jobStatus: JobStatus
+  priority?: number | null
+  queuedRuns: number
+  pendingRuns: number
+  retryingRuns: number
+  oldestDueAt?: string | null
+  oldestDueAgeSeconds: number
+  eligible: boolean
+}
+
+export interface QueueSummary {
+  generatedAt: string
+  queuedRuns: number
+  pendingRuns: number
+  retryingRuns: number
+  dueRuns: number
+  delayedRuns: number
+  blockedRuns: number
+  runningRuns: number
+  oldestDueAgeSeconds: number
+  workersActive: number
+  workersInactive: number
+  workersDraining: number
+  workersOffline: number
+  dispatchInFlight: number
+  dispatchQueued: number
+  jobs: QueueJobSummary[]
+}
+
+export interface FailureCategoryCount {
+  category: FailureCategory
+  count: number
+}
+
+export interface FailureSummary {
+  totalAttemptFailures: number
+  retriesScheduled: number
+  noRetryFailures: number
+  exhaustedFailures: number
+  leaseExpiredAttempts: number
+  deadLetteredRuns: number
+  failedRuns: number
+  exhaustedRuns: number
+  retryingRuns: number
+  failuresByCategory: FailureCategoryCount[]
+  deadLettersByCategory: FailureCategoryCount[]
+  generatedAt: string
+}
+
+export interface ExecutionTrendBucket {
+  key: string
+  ok: number
+  bad: number
+  warn: number
+}
+
+export interface JobHealthSummary {
+  jobId: number
+  jobName: string
+  executionCount: number
+  successCount: number
+  failureCount: number
+  successRate: number
+  failureRate: number
+  averageDurationMs: number | null
+  longRunningCount: number
+}
+
+export interface LongRunningRun {
+  runId: number
+  jobName: string
+  status: string
+  workerId?: number | null
+  startedAt?: string
+  elapsedDurationMs?: number
+  thresholdMs: number
+}
+
+export interface SchedulePreviewPayload {
+  scheduleType?: ScheduleType
+  scheduleExpression?: string
+  intervalValue?: number | null
+  intervalUnit?: IntervalUnit | null
+  runAt?: string | null
+  delay?: number | null
+  timezone?: string
+  count?: number
+}
+
+export interface SchedulePreviewResult {
+  valid: boolean
+  message: string
+  scheduleType?: ScheduleType | null
+  timezone?: string | null
+  nextRuns: string[]
+}
+
+export interface JobSchedule {
+  jobId: number
+  scheduleType: ScheduleType
+  scheduleExpression?: string | null
+  intervalValue?: number | null
+  intervalUnit?: IntervalUnit | null
+  timezone?: string | null
+  runAt?: string | null
+  status: JobStatus
+  lastSlotAt?: string | null
+  nextRunAt?: string | null
+  scheduleGeneration?: number | null
+  misfirePolicy?: string | null
+  effectiveMisfirePolicy?: string | null
+  createdAt?: string | null
 }

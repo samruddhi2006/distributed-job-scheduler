@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!--
+      Appenders are declared unconditionally so that loggers referencing them
+      (e.g. the AUDIT logger) never point at a missing appender in any profile.
+      Profile blocks below only decide which appender the ROOT logger uses.
+    -->
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <!-- %ex is a core Logback conversion word. Spring Boot's %wEx is
+                 only registered when its defaults.xml is included, which a
+                 standalone logback-spring.xml does not pull in. -->
+            <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [%15.15t] [%X{requestId:-}] %-40.40logger{39} : %m%n%ex</pattern>
+        </encoder>
+    </appender>
+
+    <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <includeMdcKeyName>requestId</includeMdcKeyName>
+            <includeMdcKeyName>traceId</includeMdcKeyName>
+            <includeMdcKeyName>jobId</includeMdcKeyName>
+            <includeMdcKeyName>runId</includeMdcKeyName>
+            <includeMdcKeyName>attemptNumber</includeMdcKeyName>
+            <includeMdcKeyName>workerId</includeMdcKeyName>
+            <fieldNames>
+                <timestamp>@timestamp</timestamp>
+                <level>[level]</level>
+                <logger>logger</logger>
+                <message>message</message>
+                <thread>thread</thread>
+                <mdc>mdc</mdc>
+                <stackTrace>stack_trace</stackTrace>
+            </fieldNames>
+        </encoder>
+    </appender>
+
+    <!-- 'prod' logs JSON for log aggregation; every other profile logs a
+         human-readable console pattern. -->
+    <springProfile name="prod">
+        <root level="INFO">
+            <appender-ref ref="JSON"/>
+        </root>
+    </springProfile>
+
+    <springProfile name="!prod">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+    </springProfile>
+
+    <!-- Audit logger - always human-readable for operational review -->
+    <logger name="AUDIT" level="INFO" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+    </logger>
+
+    <!-- Quiet noisy libraries -->
+    <logger name="org.springframework.web" level="WARN"/>
+    <logger name="org.hibernate.SQL" level="WARN"/>
+    <logger name="net.javacrumbs.shedlock" level="WARN"/>
+</configuration>

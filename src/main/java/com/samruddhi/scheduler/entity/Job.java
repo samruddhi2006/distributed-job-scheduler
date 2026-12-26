@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Entity
 @Table(name = "jobs")
@@ -29,8 +30,27 @@ public class Job {
     @Column(nullable = false)
     private JobType type;
 
-    @Column(nullable = false)
+    /** CRON, INTERVAL or ONCE. ONCE jobs have no cron expression and a single run. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "schedule_type", nullable = false)
+    @Builder.Default
+    private ScheduleType scheduleType = ScheduleType.CRON;
+
+    /** Cron expression for CRON jobs; NULL for INTERVAL/ONCE jobs. */
     private String scheduleExpression;
+
+    /** Recurring interval magnitude for INTERVAL jobs; NULL otherwise. */
+    @Column(name = "interval_value")
+    private Integer intervalValue;
+
+    /** Interval unit (SECONDS/MINUTES/HOURS/DAYS) for INTERVAL jobs; NULL otherwise. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "interval_unit", length = 16)
+    private IntervalUnit intervalUnit;
+
+    /** UTC instant a ONCE job becomes eligible; NULL for CRON/INTERVAL jobs. */
+    @Column(name = "run_at")
+    private LocalDateTime runAt;
 
     @Column(nullable = false)
     @Builder.Default
@@ -67,6 +87,10 @@ public class Job {
     @Builder.Default
     private Integer priority = 5;
 
+    /** Per-job misfire policy (overrides global default). NULL = use global. */
+    @Column(name = "misfire_policy", length = 16)
+    private String misfirePolicy;
+
     /** Optimistic-lock revision for claim paths. */
     @Version
     private Long version;
@@ -92,13 +116,14 @@ public class Job {
 
     @PrePersist
     public void onCreate(){
-        createdAt = LocalDateTime.now();
-        updatedAt = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        createdAt = now;
+        updatedAt = now;
     }
 
     @PreUpdate
     public void onUpdate(){
-        updatedAt = LocalDateTime.now();
+        updatedAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 
 }

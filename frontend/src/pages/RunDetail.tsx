@@ -5,6 +5,7 @@ import { runsApi } from '../lib/api/resources'
 import { errorMessage } from '../lib/api/client'
 import { ApiError } from '../lib/api/types'
 import type { RunStatus } from '../lib/api/types'
+import { useAuth } from '../lib/auth'
 import { usePrefs } from '../lib/prefs'
 import { Badge, CodeBlock, ConfirmDialog, ErrorState, Loading, useToast } from '../components/ui'
 import { PageHeader } from '../components/layout'
@@ -44,8 +45,10 @@ export default function RunDetail() {
   const id = Number(runId)
   const qc = useQueryClient()
   const { refreshMs } = usePrefs()
+  const { isAdmin } = useAuth()
   const toast = useToast()
   const [dialog, setDialog] = useState<'retry' | 'rerun' | 'cancel' | null>(null)
+  const [overrideReason, setOverrideReason] = useState('')
 
   const run = useQuery({
     queryKey: ['runs', id],
@@ -77,15 +80,20 @@ export default function RunDetail() {
       ? `Conflict: ${e.message} — another operator or the scheduler changed the run first.`
       : errorMessage(e))
   }
-  const retry = useMutation({ mutationFn: () => runsApi.retry(id), onSuccess: () => done('Run requeued.'), onError: failed })
+  const retry = useMutation({
+    mutationFn: (opts?: { overrideExhausted?: boolean; reason?: string }) => runsApi.retry(id, opts),
+    onSuccess: () => done('Run requeued.'),
+    onError: failed,
+  })
   const rerun = useMutation({ mutationFn: () => runsApi.rerun(id, `ui-${Date.now()}`), onSuccess: (r) => done(`Rerun created as run #${r.id}.`), onError: failed })
   const cancel = useMutation({ mutationFn: () => runsApi.cancel(id), onSuccess: (r) => done(r.sideEffectMayContinue ? 'Cancel requested — in-flight side effects may still complete.' : 'Run cancelled.'), onError: failed })
 
   if (run.isPending) return <Loading />
   if (run.isError) return <ErrorState error={run.error} />
   const r = run.data
-  const terminal = r.status === 'SUCCEEDED' || r.status === 'FAILED' || r.status === 'CANCELLED'
-  const canRetry = r.status === 'FAILED' || r.status === 'CANCELLED'
+  const terminal = r.status === 'SUCCEEDED' || r.status === 'FAILED' || r.status === 'CANCELLED' || r.status === 'EXHAUSTED'
+  const exhausted = r.status === 'EXHAUSTED'
+  const canRetry = r.status === 'FAILED' || r.status === 'CANCELLED' || (exhausted && isAdmin)
   const origin = r.occurrenceKey.startsWith('manual:') ? 'manual' : 'scheduled'
 
   return (
@@ -94,14 +102,27 @@ export default function RunDetail() {
         title={`Run #${r.id}`}
         sub={`Job ${r.jobId} · ${origin} · attempt ${r.attemptCount}/${r.maxAttempts}`}
         actions={<>
-          <button className="btn" disabled={!canRetry || retry.isPending} title={canRetry ? 'Requeue the same logical run' : 'Only FAILED/CANCELLED runs can be retried'}
-            onClick={() => setDialog('retry')}><RetryIcon />Retry</button>{' '}
-          <button className="btn" disabled={rerun.isPending} onClick={() => setDialog('rerun')}><PlayIcon />Rerun as new</button>{' '}
+          <button className="btn" disabled={!canRetry || retry.isPending}
+            title={exhausted && !isAdmin
+              ? 'Exhausted runs require an administrator to override the retry budget'
+              : canRetry ? 'Requeue the same logical run' : 'Only FAILED/CANCELLED runs can be retried'}
+            onClick={() => setDialog('retry')}><RetryIcon />{exhausted ? 'Override & retry' : 'Retry'}</button>{' '}
+          <button className="btn" disabled={!terminal || rerun.isPending}
+            title={terminal ? 'Create a new manual run' : 'Only terminal runs can be rerun'}
+            onClick={() => setDialog('rerun')}><PlayIcon />Rerun as new</button>{' '}
           <button className="btn danger" disabled={terminal || cancel.isPending}
             title={terminal ? 'Run is already terminal' : 'Request cancellation'}
             onClick={() => setDialog('cancel')}><CancelIcon />Cancel</button>
         </>}
       />
+
+      {r.deadLettered && (
+        <div className="card" role="status">
+          <h3>Dead-lettered run</h3>
+          <p>{r.deadLetterReason ?? r.failureReason ?? 'This run will not be retried automatically.'}</p>
+          {r.failureCategory && <p className="muted">Category {r.failureCategory}</p>}
+        </div>
+      )}
 
       <div className="card">
         <h3>Lifecycle</h3>
@@ -158,6 +179,11 @@ export default function RunDetail() {
                         <span className="muted">{fmtDuration(attemptDuration(a.startedAt, a.endedAt))}</span>
                       </div>
                       <div className="muted mono" style={{ fontSize: 12 }}>{fmtTime(a.startedAt)} → {fmtTime(a.endedAt)}</div>
+                      {a.errorCode && <div>{a.errorCode}</div>}
+                      {a.leaseExpired && <div>lease expired</div>}
+                      {a.retryDelaySeconds != null && (
+                        <div className="muted">backoff {(a.retryDelaySeconds / 60).toFixed(1)} min</div>
+                      )}
                       {a.error && <CodeBlock code={a.error} lang="error" />}
                       {a.output && <details><summary className="muted">Output</summary><CodeBlock code={a.output} lang="output" /></details>}
                     </li>
@@ -169,9 +195,24 @@ export default function RunDetail() {
       </div>
 
       {dialog === 'retry' && (
-        <ConfirmDialog title="Retry run?" confirmLabel="Retry run" busy={retry.isPending}
-          body={<p>Requeue run <b>#{id}</b> as a new attempt of the <b>same logical run</b>? This continues the run's identity; the attempt counter grows.</p>}
-          onConfirm={() => retry.mutate()} onClose={() => setDialog(null)} />
+        <ConfirmDialog
+          title={exhausted ? 'Override exhausted budget?' : 'Retry run?'}
+          confirmLabel={exhausted ? 'Override budget & retry' : 'Retry run'}
+          busy={retry.isPending}
+          body={exhausted ? (
+            <>
+              <p>This extends the budget to {r.maxAttempts + 1} attempts and records the reason in the audit log.</p>
+              <label htmlFor="override-reason">Override reason</label>
+              <input id="override-reason" aria-label="Override reason" value={overrideReason}
+                onChange={(e) => setOverrideReason(e.target.value)} />
+            </>
+          ) : (
+            <p>Requeue run <b>#{id}</b> as a new attempt of the <b>same logical run</b>? This continues the run's identity; the attempt counter grows.</p>
+          )}
+          onConfirm={() => retry.mutate(exhausted
+            ? { overrideExhausted: true, reason: overrideReason }
+            : undefined)}
+          onClose={() => setDialog(null)} />
       )}
       {dialog === 'rerun' && (
         <ConfirmDialog title="Rerun as new run?" confirmLabel="Create rerun" busy={rerun.isPending}

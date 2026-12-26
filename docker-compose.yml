@@ -29,7 +29,7 @@ services:
     ports:
       - "127.0.0.1:8080:80"
     volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     # Frontend at http://127.0.0.1:8080
     # Nginx proxies /api → scheduler via Docker DNS (scheduler:8080)
 
@@ -39,12 +39,14 @@ services:
       - postgres
     environment:
       SPRING_PROFILES_ACTIVE: scheduler
+      SERVER_PORT: 8080
       DB_URL: jdbc:postgresql://postgres:5432/job_scheduler
       DB_USER: postgres
-      DB_PASSWORD: ${DB_PASS}
+      DB_PASS: ${DB_PASS}
       APP_ADMIN_USER: ${APP_ADMIN_USER}
       APP_ADMIN_PASS: ${APP_ADMIN_PASS}
       WORKER_TOKEN: ${WORKER_TOKEN}
+      REQUIRE_STRONG_SECRETS: ${REQUIRE_STRONG_SECRETS:-false}
       WORKER_HEARTBEAT_TIMEOUT_S: ${WORKER_HEARTBEAT_TIMEOUT_S:-90}
       WORKER_OFFLINE_TIMEOUT_S: ${WORKER_OFFLINE_TIMEOUT_S:-300}
       DISPATCH_MODE: ${DISPATCH_MODE:-durable}
@@ -56,9 +58,10 @@ services:
       - postgres
     environment:
       SPRING_PROFILES_ACTIVE: worker
+      SERVER_PORT: 8081
       DB_URL: jdbc:postgresql://postgres:5432/job_scheduler
       DB_USER: postgres
-      DB_PASSWORD: ${DB_PASS}
+      DB_PASS: ${DB_PASS}
       WORKER_NAME: worker-1
       WORKER_HOST: worker-1
       WORKER_PORT: 8081
@@ -76,9 +79,10 @@ services:
       - postgres
     environment:
       SPRING_PROFILES_ACTIVE: worker
+      SERVER_PORT: 8081
       DB_URL: jdbc:postgresql://postgres:5432/job_scheduler
       DB_USER: postgres
-      DB_PASSWORD: ${DB_PASS}
+      DB_PASS: ${DB_PASS}
       WORKER_NAME: worker-2
       WORKER_HOST: worker-2
       WORKER_PORT: 8081

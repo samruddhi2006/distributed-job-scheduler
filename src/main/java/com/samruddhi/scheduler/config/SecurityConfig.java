@@ -23,6 +23,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.OffsetDateTime;
 
 /**
  * Security baseline. Human authentication is DB-backed (V9): HTTP Basic for
@@ -71,7 +72,7 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     public SecurityFilterChain workerChain(HttpSecurity http,
-                                            @Value("${worker.auth-token:change-me-worker-token}") String workerToken) throws Exception {
+                                    @Value("${worker.auth-token:change-me-worker-token}") String workerToken) throws Exception {
         http
                 .securityMatcher("/worker/**")
                 .csrf(AbstractHttpConfigurer::disable)
@@ -96,50 +97,6 @@ public class SecurityConfig {
             }
         }
         return java.util.Collections.unmodifiableSet(tokens);
-    }
-
-    @Bean
-    @Order(2)
-    public SecurityFilterChain apiChain(HttpSecurity http,
-                                        org.springframework.beans.factory.ObjectProvider<com.samruddhi.scheduler.service.TokenService> tokenService)
-            throws Exception {
-        var tokens = tokenService.getIfAvailable();
-        if (tokens != null) {
-            // Bearer sessions for the dashboard; absent in slice tests (no DB).
-            http.addFilterBefore(new BearerTokenFilter(tokens),
-                    UsernamePasswordAuthenticationFilter.class);
-        }
-        http
-                .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(a -> a
-                        .requestMatchers("/actuator/health", "/actuator/info", "/error").permitAll()
-                        // Metrics/prometheus expose operational internals: admin only.
-                        .requestMatchers("/actuator/**").hasRole("ADMIN")
-                        .requestMatchers(org.springframework.http.HttpMethod.POST,
-                                "/auth/signup", "/auth/login").permitAll()
-                        .requestMatchers("/auth/me", "/auth/logout", "/auth/change-password").authenticated()
-                        // Administration: users, audit, worker registry.
-                        .requestMatchers("/users", "/users/**", "/audit").hasRole("ADMIN")
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/workers", "/workers/**")
-                                .hasAnyRole("ADMIN", "OPERATOR")
-                        .requestMatchers("/workers", "/workers/**").hasRole("ADMIN")
-                        // Schedule changes are admin-only; run operations are both.
-                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/runs/**")
-                                .hasAnyRole("ADMIN", "OPERATOR")
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/jobs", "/jobs/**")
-                                .hasAnyRole("ADMIN", "OPERATOR")
-                        .requestMatchers("/jobs", "/jobs/**").hasRole("ADMIN")
-                        .anyRequest().hasAnyRole("ADMIN", "OPERATOR"))
-                .exceptionHandling(e -> e
-                        .authenticationEntryPoint((request, response, ex) ->
-                                writeEnvelope(response, HttpServletResponse.SC_UNAUTHORIZED,
-                                        "Authentication required", request.getRequestURI()))
-                        .accessDeniedHandler((request, response, ex) ->
-                                writeEnvelope(response, HttpServletResponse.SC_FORBIDDEN,
-                                        "Insufficient permission for this resource", request.getRequestURI())))
-                .httpBasic(Customizer.withDefaults());
-        return http.build();
     }
 
     /**
@@ -186,7 +143,7 @@ public class SecurityConfig {
         String safePath = path == null ? "" : path.replace("\"", "");
         response.getWriter().write("{\"success\":false,\"message\":\"" + message
                 + "\",\"errors\":[],\"path\":\"" + safePath
-                + "\",\"timestamp\":\"" + java.time.OffsetDateTime.now() + "\"}");
+                + "\",\"timestamp\":\"" + OffsetDateTime.now() + "\"}");
     }
 
     static class WorkerTokenFilter extends OncePerRequestFilter {
@@ -230,6 +187,92 @@ public class SecurityConfig {
                         expected.getBytes(java.nio.charset.StandardCharsets.UTF_8), guess);
             }
             return accepted;
+        }
+    }
+
+    @Bean
+    @Order(2)
+    public SecurityFilterChain apiChain(HttpSecurity http,
+                                    org.springframework.beans.factory.ObjectProvider<com.samruddhi.scheduler.service.TokenService> tokenService,
+                                    com.samruddhi.scheduler.config.CorrelationFilter correlationFilter,
+                                    SecurityHeadersFilter securityHeadersFilter) throws Exception {
+        var tokens = tokenService.getIfAvailable();
+        if (tokens != null) {
+            // Bearer sessions for the dashboard; absent in slice tests (no DB).
+            http.addFilterBefore(new BearerTokenFilter(tokens),
+                    UsernamePasswordAuthenticationFilter.class);
+        }
+        http.addFilterBefore(correlationFilter, UsernamePasswordAuthenticationFilter.class);
+        http.addFilterBefore(securityHeadersFilter, UsernamePasswordAuthenticationFilter.class);
+        http
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> a
+                        .requestMatchers("/actuator/health", "/actuator/info", "/error").permitAll()
+                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**",
+                                "/swagger-ui.html", "/swagger-ui/**", "/webjars/**").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
+                        .requestMatchers(org.springframework.http.HttpMethod.POST,
+                                "/auth/signup", "/auth/login",
+                                "/api/auth/signup", "/api/auth/login").permitAll()
+                        .requestMatchers("/auth/me", "/auth/logout", "/auth/change-password",
+                                "/api/auth/me", "/api/auth/logout", "/api/auth/change-password").authenticated()
+                        .requestMatchers("/users", "/users/**", "/audit",
+                                "/api/users", "/api/users/**", "/api/audit").hasRole("ADMIN")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                "/workers", "/workers/**", "/api/workers", "/api/workers/**")
+                                .hasAnyRole("ADMIN", "OPERATOR")
+                        .requestMatchers("/workers", "/workers/**", "/api/workers", "/api/workers/**").hasRole("ADMIN")
+                        .requestMatchers(org.springframework.http.HttpMethod.POST,
+                                "/runs/**", "/api/runs/**").hasAnyRole("ADMIN", "OPERATOR")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                "/jobs", "/jobs/**", "/api/jobs", "/api/jobs/**").hasAnyRole("ADMIN", "OPERATOR")
+                        .requestMatchers("/jobs", "/jobs/**", "/api/jobs", "/api/jobs/**").hasRole("ADMIN")
+                        .anyRequest().hasAnyRole("ADMIN", "OPERATOR"))
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint((request, response, ex) ->
+                                writeEnvelope(response, HttpServletResponse.SC_UNAUTHORIZED,
+                                        "Authentication required", request.getRequestURI()))
+                        .accessDeniedHandler((request, response, ex) ->
+                                writeEnvelope(response, HttpServletResponse.SC_FORBIDDEN,
+                                        "Insufficient permission for this resource", request.getRequestURI())))
+                .httpBasic(Customizer.withDefaults());
+        return http.build();
+    }
+
+    @Bean
+    public SecurityHeadersFilter securityHeadersFilter() {
+        return new SecurityHeadersFilter();
+    }
+
+    public static class SecurityHeadersFilter extends OncePerRequestFilter {
+        @Value("${app.security.content-type-options:nosniff}")
+        private String contentTypeOptions;
+
+        @Value("${app.security.frame-options:DENY}")
+        private String frameOptions;
+
+        @Value("${app.security.referrer-policy:strict-origin-when-cross-origin}")
+        private String referrerPolicy;
+
+        @Value("${app.security.content-security-policy:default-src 'self' https: data:; img-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'none';}")
+        private String contentSecurityPolicy;
+
+        @Override
+        protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+                throws ServletException, IOException {
+            response.setHeader("X-Content-Type-Options", contentTypeOptions);
+            response.setHeader("X-Frame-Options", frameOptions);
+            response.setHeader("Referrer-Policy", referrerPolicy);
+            response.setHeader("Content-Security-Policy", contentSecurityPolicy);
+            filterChain.doFilter(request, response);
+        }
+
+        @Override
+        protected boolean shouldNotFilter(HttpServletRequest request) throws ServletException {
+            return request.getRequestURI().startsWith("/actuator/health")
+                    || request.getRequestURI().startsWith("/actuator/info")
+                    || request.getRequestURI().startsWith("/error");
         }
     }
 }

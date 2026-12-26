@@ -85,7 +85,7 @@ public class DueRunDispatcher {
 
         Worker worker;
         try {
-            var selected = selectionService.selectWorker();
+            var selected = selectionService.selectWorker(job.getType(), null);
             worker = workerService.getWorkerEntityById(selected.getId());
         } catch (IllegalStateException e) {
             log.warn("No worker for run {}, leaving QUEUED", runId);

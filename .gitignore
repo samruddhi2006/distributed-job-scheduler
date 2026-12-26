@@ -19,6 +19,35 @@ target/
 *.iml
 *.ipr
 .env
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+coverage/
+*.log
+*.tmp
+.cache/
+frontend/.cache/
+backend-test-result.txt
+be*_test.txt
+build_log.txt
+compile-output.txt
+log_compile.txt
+maven-test-output.txt
+npm*-output.txt
+test*.txt
+test_*.txt
+tmp_output.txt
+vitest-output.txt
+compile.ps1
+create_branch.ps1
+test-promo.ps1
+test-runid.ps1
+test-runs*.ps1
+frontend/*-result.txt
+frontend/*output.txt
+frontend/vitest*.txt
+frontend/run_vitest.ps1
 
 ### NetBeans ###
 /nbproject/private/

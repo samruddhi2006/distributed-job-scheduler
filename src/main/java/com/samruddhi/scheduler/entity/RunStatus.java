@@ -5,5 +5,7 @@ public enum RunStatus {
     RUNNING,
     SUCCEEDED,
     FAILED,
+    /** The run has exhausted its retry budget; no further attempts will be scheduled. */
+    EXHAUSTED,
     CANCELLED
 }

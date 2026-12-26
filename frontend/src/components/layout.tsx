@@ -1,48 +1,67 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import type { ComponentType, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { monitoringApi } from '../lib/api/resources'
 import { Ticker } from './ui'
-import { CommandPalette } from './palette'
 import { useAuth } from '../lib/auth'
 import { usePrefs } from '../lib/prefs'
 import { useState } from 'react'
-import {
-  AttemptsIcon, AuditIcon, ChevronIcon, ExecutionsIcon, JobsIcon, MenuIcon, MonitoringIcon,
-  MoonIcon, OverviewIcon, RunsIcon, SettingsIcon, SunIcon, UsersIcon, WorkersIcon,
-} from './icons'
+
+import { CancelIcon, CheckIcon, ClockIcon, JobsIcon, PlayIcon, WorkersIcon, MoonIcon, SunIcon } from './icons'
+import { CommandPalette } from './palette'
 
 interface NavItem {
   to: string
   label: string
-  icon: ComponentType<{ width?: number; height?: number }>
+  icon: ReactNode
   end?: boolean
   adminOnly?: boolean
+  description?: string
 }
 
-const opsNav: NavItem[] = [
-  { to: '/', label: 'Overview', end: true, icon: OverviewIcon },
-  { to: '/jobs', label: 'Jobs', icon: JobsIcon },
-  { to: '/runs', label: 'Runs', icon: RunsIcon },
-  { to: '/attempts', label: 'Attempts', icon: AttemptsIcon },
-  { to: '/workers', label: 'Workers', icon: WorkersIcon },
-  { to: '/executions', label: 'Executions', icon: ExecutionsIcon },
-  { to: '/monitoring', label: 'Monitoring', icon: MonitoringIcon },
+// ── Sidebar navigation hierarchy ────────────────────────────────────
+
+// Entries that correspond to real, rendered routes only.
+const navMain: NavItem[] = [
+  { to: '/', label: 'Overview', icon: JobsIcon as unknown as ReactNode },
+  { to: '/jobs', label: 'Jobs', icon: JobsIcon as unknown as ReactNode },
+  { to: '/runs', label: 'Runs', icon: ClockIcon as unknown as ReactNode },
+  { to: '/attempts', label: 'Attempts', icon: CancelIcon as unknown as ReactNode },
+  { to: '/workers', label: 'Workers', icon: WorkersIcon as unknown as ReactNode },
+  { to: '/executions', label: 'Executions', icon: CheckIcon as unknown as ReactNode },
 ]
-const adminNav: NavItem[] = [
-  { to: '/audit', label: 'Audit log', icon: AuditIcon, adminOnly: true },
-  { to: '/users', label: 'Users', icon: UsersIcon, adminOnly: true },
+
+// Administration entries (admin-only).
+const navAdmin: NavItem[] = [
+  { to: '/audit', label: 'Audit log', icon: CheckIcon as unknown as ReactNode, adminOnly: true },
+  { to: '/users', label: 'Users', icon: CheckIcon as unknown as ReactNode, adminOnly: true },
+  { to: '/jobs/new', label: 'New job', icon: PlayIcon as unknown as ReactNode, adminOnly: true },
 ]
-const systemNav: NavItem[] = [
-  { to: '/settings', label: 'Settings', icon: SettingsIcon },
+
+// System entries.
+const navSystem: NavItem[] = [
+  { to: '/settings', label: 'Settings', icon: PlayIcon as unknown as ReactNode },
+  { to: '/monitoring', label: 'Monitoring', icon: ClockIcon as unknown as ReactNode },
 ]
+
+// ── Breadcrumb labels ────────────────────────────────────────────
 
 // Human labels for breadcrumb segments; ids render as "#id".
 const CRUMBS: Record<string, string> = {
-  jobs: 'Jobs', runs: 'Runs', attempts: 'Attempts', workers: 'Workers',
-  executions: 'Executions', monitoring: 'Monitoring', audit: 'Audit log',
-  users: 'Users', settings: 'Settings', new: 'New', edit: 'Edit',
+  jobs: 'Jobs',
+  runs: 'Runs',
+  attempts: 'Attempts',
+  workers: 'Workers',
+  executions: 'Executions',
+  monitoring: 'Monitoring',
+  audit: 'Audit log',
+  users: 'Users',
+  settings: 'Settings',
+  new: 'New',
+  edit: 'Edit',
 }
+
+// ── UI helpers ────────────────────────────────────────────────────
 
 function labelFor(seg: string): string {
   if (/^\d+$/.test(seg)) return `#${seg}`
@@ -61,7 +80,6 @@ function Breadcrumbs() {
         const last = i === parts.length - 1
         return (
           <span key={to} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-            <ChevronIcon width={13} height={13} aria-hidden />
             {last ? <span aria-current="page">{labelFor(seg)}</span> : <NavLink to={to}>{labelFor(seg)}</NavLink>}
           </span>
         )
@@ -69,6 +87,8 @@ function Breadcrumbs() {
     </nav>
   )
 }
+
+// ── Application shell ─────────────────────────────────────────────
 
 export function AppShell() {
   const { username, role, isAdmin, logout } = useAuth()
@@ -90,12 +110,22 @@ export function AppShell() {
     if (s.dispatchMode === 'shadow') ticker.push('dispatch mode SHADOW — new path materializes runs but never executes')
   }
 
-  const renderNav = (items: NavItem[]) =>
+  const location = useLocation()
+const renderNav = (items: NavItem[]) =>
     items.filter((n) => !n.adminOnly || isAdmin).map((n) => {
-      const Icon = n.icon
+      const isMatch = location.pathname === n.to
       return (
-        <NavLink key={n.to} to={n.to} end={n.end} className="navlink" onClick={() => setOpen(false)}>
-          <span className="navicon" aria-hidden><Icon width={16} height={16} /></span>{n.label}
+        <NavLink
+          key={n.to}
+          to={n.to}
+          end={n.end}
+          className={`navlink ${isMatch ? 'navlink-active' : ''}`}
+          onClick={() => setOpen(false)}
+          style={{ cursor: 'pointer' }}
+        >
+          <span className="navicon" aria-hidden>
+            {n.icon as ReactNode}
+          </span>{n.label}
         </NavLink>
       )
     })
@@ -112,12 +142,12 @@ export function AppShell() {
           </span>
         </div>
         <nav aria-label="Main" style={{ overflowY: 'auto', flex: 1 }}>
-          <div className="navsection">Operations</div>
-          {renderNav(opsNav)}
+          <div className="navsection">Navigation</div>
+          {renderNav(navMain)}
           {isAdmin && <div className="navsection">Administration</div>}
-          {renderNav(adminNav)}
+          {renderNav(navAdmin)}
           <div className="navsection">System</div>
-          {renderNav(systemNav)}
+          {renderNav(navSystem)}
         </nav>
         <div className="side-foot">
           <button className="btn sm ghost" onClick={toggleTheme} aria-label="Toggle theme" title="Toggle light / dark theme">
@@ -129,7 +159,9 @@ export function AppShell() {
       <div className="main">
         <header className="topbar">
           <button className="btn sm ghost menu" onClick={() => setOpen((o) => !o)} aria-label="Toggle navigation">
-            <MenuIcon />
+            <svg width={16} height={16} viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
           </button>
           <span className={`conn${alertsQuery.isSuccess ? '' : ' off'}`}
             title={alertsQuery.isSuccess ? 'Backend reachable via same-origin /api' : 'Backend unreachable — retrying'}>
@@ -160,9 +192,9 @@ export function AppShell() {
   )
 }
 
-export function PageHeader({ title, sub, actions }: {
-  title: string; sub?: string; actions?: ReactNode
-}) {
+// ── Page header (reused across pages) ───────────────────────────
+
+export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
   return (
     <div className="pagehead">
       <div>

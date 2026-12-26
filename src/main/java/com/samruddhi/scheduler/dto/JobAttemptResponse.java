@@ -1,6 +1,8 @@
 package com.samruddhi.scheduler.dto;
 
 import com.samruddhi.scheduler.entity.AttemptStatus;
+import com.samruddhi.scheduler.entity.FailureCategory;
+import com.samruddhi.scheduler.entity.RetryDecision;
 import lombok.Builder;
 import lombok.Data;
 
@@ -19,6 +21,12 @@ public class JobAttemptResponse {
     private AttemptStatus status;
     private String output;
     private String error;
+    private FailureCategory failureCategory;
+    private RetryDecision retryDecision;
+    private Long retryDelaySeconds;
+    private LocalDateTime nextRetryAt;
+    private Boolean leaseExpired;
+    private String errorCode;
     private LocalDateTime startedAt;
     private LocalDateTime endedAt;
 }

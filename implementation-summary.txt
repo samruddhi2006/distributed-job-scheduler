@@ -1,0 +1,23 @@
+Feature 7 Frontend Implementation: Summary
+==========================================
+
+Files modified:
+  - frontend/src/lib/api/types.ts (added MonitoringSummary, ExecutionTrendBucket, JobHealthSummary, LongRunningRun interfaces)
+  - frontend/src/lib/api/resources.ts (added monitoringApi.executions, monitoringApi.jobs, monitoringApi.longRunning)
+  - frontend/src/pages/Overview.tsx (updated to use server-derived monitoring data)
+  - frontend/src/pages/Monitoring.tsx (updated to use server-derived monitoring data)
+
+Files added (backend):
+  - dto/ExecutionTrendBucketResponse.java
+  - dto/JobHealthSummaryResponse.java
+  - dto/LongRunningRunResponse.java
+  - JobRunRepository.java (added findTrendBuckets, jobHealthSummary, findLongRunningRuns methods)
+  - MonitoringService.java (added executions, jobs, longRunning methods)
+  - MonitoringController.java (added /executions, /jobs, /long-running endpoints)
+
+Implementation status:
+  - Monitoring API endpoints: /summary (existing), /executions, /jobs, /long-running (new)
+  - Overview page: uses server-derived KPIs, trend chart, job health, long-running
+  - Monitoring page: uses server-derived data from all monitoring endpoints
+  - TypeScript: interfaces added, compilation verification needed
+  - Production build: tsc -b + vite build configuration in package.json
