@@ -22,6 +22,7 @@ import com.samruddhi.scheduler.repository.JobAttemptRepository;
 import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import com.samruddhi.scheduler.scheduler.OccurrenceKeyGenerator;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -115,6 +116,7 @@ public class RunOpsService {
         }
         int maxAttempts = (job.getMaxRetries() == null ? 0 : Math.max(0, job.getMaxRetries())) + 1;
         if (key != null) {
+            String occurrenceKey = "manual:" + key;
             try {
                 Long runId = jdbcTemplate.queryForObject("""
                         INSERT INTO job_run
@@ -122,22 +124,20 @@ public class RunOpsService {
                              next_attempt_at, idempotency_key, run_payload, fencing,
                              cancel_requested, created_at, updated_at)
                         VALUES (?, ?, ?, 0, ?, ?, ?, ?, 0, false, ?, ?)
-                        ON CONFLICT DO NOTHING
+                        ON CONFLICT (job_id, occurrence_key) DO NOTHING
                         RETURNING id
                         """, Long.class,
-                        job.getId(), keys.manualKey(), RunStatus.QUEUED.name(), maxAttempts,
+                        job.getId(), occurrenceKey, RunStatus.QUEUED.name(), maxAttempts,
                         LocalDateTime.now(), key, payloadOverride, LocalDateTime.now(),
                         LocalDateTime.now());
                 JobRun saved = runRepository.findById(runId)
                         .orElseThrow(() -> new IllegalStateException("Inserted run vanished: " + runId));
                 audit.audit(actor, "run.trigger", "run", saved.getId(), "jobId=" + jobId);
                 return new Triggered(saved, true);
-            }             catch (EmptyResultDataAccessException e) {
+            }             catch (EmptyResultDataAccessException | DuplicateKeyException e) {
                 JobRun winner = runRepository.findByIdempotencyKey(key)
                         .orElseThrow(() -> e);
                 assertIdempotentMatch(winner, jobId, payloadOverride);
-                audit.audit(actor, "run.trigger", "run", winner.getId(),
-                        "jobId=" + jobId);
                 return new Triggered(winner, false);
             }
         }
