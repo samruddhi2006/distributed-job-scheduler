@@ -8,6 +8,7 @@ import com.samruddhi.scheduler.entity.JobType;
 import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.entity.ScheduleType;
 import com.samruddhi.scheduler.repository.AuditEventRepository;
+import com.samruddhi.scheduler.repository.JobAttemptRepository;
 import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import com.samruddhi.scheduler.service.RunOpsService;
@@ -35,9 +36,11 @@ class RunOpsTransactionIT {
     @Autowired JobRepository jobRepository;
     @Autowired JobRunRepository runRepository;
     @Autowired AuditEventRepository auditRepository;
+    @Autowired JobAttemptRepository attemptRepository;
 
     @BeforeEach
     void clean() {
+        attemptRepository.deleteAll();
         auditRepository.deleteAll();
         runRepository.deleteAll();
         jobRepository.deleteAll();

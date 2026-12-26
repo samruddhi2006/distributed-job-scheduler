@@ -6,6 +6,7 @@ import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.entity.JobType;
 import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.entity.ScheduleType;
+import com.samruddhi.scheduler.repository.JobAttemptRepository;
 import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
 import com.samruddhi.scheduler.service.AuditService;
@@ -34,10 +35,12 @@ class RunOpsAuditFailureIT {
     @Autowired RunOpsService runOps;
     @Autowired JobRepository jobRepository;
     @Autowired JobRunRepository runRepository;
+    @Autowired JobAttemptRepository attemptRepository;
     @MockitoBean AuditService audit;
 
     @BeforeEach
     void clean() {
+        attemptRepository.deleteAll();
         runRepository.deleteAll();
         jobRepository.deleteAll();
         reset(audit);
