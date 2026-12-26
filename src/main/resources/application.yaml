@@ -31,6 +31,9 @@ spring:
       datetime:
         write-dates-as-timestamps: false
 
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
   security:
     user:
       name: ${APP_ADMIN_USER:admin}
@@ -38,6 +41,9 @@ spring:
 
 server:
   port: 8080
+  # Graceful shutdown: stop accepting new requests, let in-flight finish. The
+  # worker's @PreDestroy then marks itself DRAINING so no new leases arrive.
+  shutdown: graceful
 
 worker:
   name: ${WORKER_NAME:worker-1}
@@ -47,6 +53,7 @@ worker:
   heartbeat:
     interval-ms: ${WORKER_HEARTBEAT_MS:30000}
     timeout-seconds: ${WORKER_HEARTBEAT_TIMEOUT_S:90}
+    offline-timeout-seconds: ${WORKER_OFFLINE_TIMEOUT_S:300}
   http:
     allowlist: ${WORKER_HTTP_ALLOWLIST:}
     # Explicit ports only when set (empty = any port, backwards compatible).
@@ -58,6 +65,12 @@ worker:
   scripts:
     enabled: ${WORKER_SCRIPTS_ENABLED:false}
     base-dir: ${WORKER_SCRIPTS_BASE_DIR:/tmp/job-scripts}
+  # Advertised to the scheduler so it only routes compatible work here.
+  # capabilities: comma-separated API,SCRIPT,DATABASE; empty = all types.
+  capabilities: ${WORKER_CAPABILITIES:}
+  software-version: ${WORKER_VERSION:dev}
+  # Max concurrent RUNNING runs accepted; 0 = unlimited.
+  max-concurrency: ${WORKER_MAX_CONCURRENCY:0}
 
 scheduler:
   # Poll cadence. Tuned for responsive near-real-time dispatch: the retry
@@ -65,11 +78,29 @@ scheduler:
   # than the cron evaluation tick.
   poll-ms: ${SCHEDULER_POLL_MS:10000}
   retry-poller-ms: ${SCHEDULER_RETRY_POLLER_MS:5000}
-  retry-batch-size: 50
+  retry-batch-size: ${SCHEDULER_RETRY_BATCH_SIZE:50}
+  # Lease duration for RUNNING claims. Renewals extend from "now" by this many
+  # seconds; the reconciler only recovers after expiry (plus its tick cadence).
+  lease-seconds: ${SCHEDULER_LEASE_SECONDS:60}
+  # Bounded durable dispatch executor. Submitting more than capacity (queued +
+  # running) or a duplicate in-flight id is rejected and retried on a later tick.
+  dispatch-concurrency: ${SCHEDULER_DISPATCH_CONCURRENCY:4}
+  dispatch-queue-capacity: ${SCHEDULER_DISPATCH_QUEUE_CAPACITY:100}
+  dispatch-shutdown-seconds: ${SCHEDULER_DISPATCH_SHUTDOWN_S:10}
   health-monitor-ms: 30000
   reconciler-ms: 30000
   max-catchup-slots: 500
-  misfire-policy: LATEST_ONLY
+  # Slots older than this many seconds are never materialized (backlog bound
+  # for CATCH_UP); a fully stale backlog resets the cursor instead. 0 disables.
+  max-missed-age-seconds: ${SCHEDULER_MAX_MISSED_AGE_S:86400}
+  # Misfire handling for due slots: LATEST_ONLY (collapse; RUN_ONCE is accepted
+  # as an alias), SKIP (drop missed slots, resume at the next future one),
+  # CATCH_UP (run every missed slot, bounded by max-catchup-slots / max-missed-age-seconds).
+  misfire-policy: ${SCHEDULER_MISFIRE_POLICY:LATEST_ONLY}
+  # A slot older than this many seconds is a "misfire" rather than a slightly
+  # late tick. A 0 value would classify every normal tick as a misfire, so the
+  # safe default is 60s (LATEST_ONLY is unaffected either way).
+  misfire-threshold-seconds: ${SCHEDULER_MISFIRE_THRESHOLD_S:60}
 
 app:
   auth:
@@ -100,6 +131,15 @@ dispatch:
 retry:
   base-delay-seconds: ${RETRY_BASE_DELAY_S:60}
   max-delay-seconds: ${RETRY_MAX_DELAY_S:3600}
+  # Exponential growth factor for the capped bound (>= 1.0).
+  multiplier: ${RETRY_MULTIPLIER:2.0}
+  # Percentage of the capped bound that is randomized (100 = full jitter).
+  jitter-percent: ${RETRY_JITTER_PERCENT:100}
+  # Failure categories retried automatically (comma-separated). UNKNOWN is
+  # included by default to preserve historical retry-on-any-failure behavior.
+  retryable-categories: ${RETRY_RETRYABLE_CATEGORIES:TRANSIENT,TIMEOUT,WORKER_UNAVAILABLE,LEASE_EXPIRED,EXECUTION_ERROR,UNKNOWN}
+  # Maximum sanitized error/reason length persisted or returned.
+  max-error-length: ${RETRY_MAX_ERROR_LENGTH:512}
 
 management:
   endpoints:
@@ -114,6 +154,6 @@ logging:
   # requestId (RequestIdFilter/MDC) correlates a dashboard action with server
   # logs and the audit_events row; "-" outside HTTP requests (scheduler loops).
   pattern:
-    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [%15.15t] [%X{requestId:-}] %-40.40logger{39} : %m%n%wEx"
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [%15.15t] [%X{requestId:-}] %-40.40logger{39} : %m%n%ex"
   level:
     com.samruddhi.scheduler.scheduler.JobScheduler: DEBUG

@@ -9,10 +9,12 @@ interface AuthState {
   role: Role | null
   /** Convenience flag for UI gating; the backend enforces the real matrix. */
   isAdmin: boolean
-  login: (username: string, password: string) => Promise<void>
-  signup: (username: string, password: string) => Promise<void>
+  isLoading: boolean
+  login: (credentials: { username: string; password: string }) => Promise<void>
+  signup: (data: { username: string; password: string }) => Promise<void>
   logout: (expired?: boolean) => void
   sessionExpired: boolean
+  refreshCurrentUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -24,6 +26,7 @@ const AuthContext = createContext<AuthState | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [username, setUsername] = useState<string | null>(() => sessionStorage.getItem('djs.user'))
   const [role, setRole] = useState<Role | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
 
   const apply = useCallback((name: string, r: Role) => {
@@ -43,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRole(null)
     sessionStorage.removeItem('djs.user')
     setSessionExpired(expired)
+    setIsLoading(false)
   }, [])
 
   useEffect(() => {
@@ -53,21 +57,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setOnUnauthorized(null)
   }, [logout])
 
-  const login = useCallback(async (u: string, p: string) => {
-    const session = await authApi.login(u, p)
+  const login = useCallback(async (credentials: { username: string; password: string }) => {
+    const session = await authApi.login(credentials.username, credentials.password)
     setToken(session.token)
     apply(session.user.username, session.user.role)
   }, [apply])
 
-  const signup = useCallback(async (u: string, p: string) => {
-    const session = await authApi.signup(u, p)
+  const signup = useCallback(async (data: { username: string; password: string }) => {
+    const session = await authApi.signup(data.username, data.password)
     setToken(session.token)
     apply(session.user.username, session.user.role)
   }, [apply])
+
+  const refreshCurrentUser = useCallback(async () => {
+    if (!hasToken()) {
+      setIsLoading(false)
+      return
+    }
+    setIsLoading(true)
+    try {
+      const user = await authApi.me()
+      apply(user.username, user.role)
+    } catch (err) {
+      // Token expired, revoked, or invalid → clear authentication state.
+      logout(true)
+    } finally {
+      setIsLoading(false)
+    }
+  }, [apply, hasToken])
+
+  useEffect(() => {
+    // Initialize authentication on mount: validate any stored token.
+    ;(async () => {
+      setIsLoading(true)
+      try {
+        if (hasToken()) {
+          await refreshCurrentUser()
+        } else {
+          setIsLoading(false)
+        }
+      } catch (err) {
+        // If token validation fails, clear state and prompt login.
+        logout(true)
+      }
+    })()
+  }, [hasToken, refreshCurrentUser, logout])
 
   const value = useMemo(() => ({
-    username, role, isAdmin: role === 'ADMIN', login, signup, logout, sessionExpired,
-  }), [username, role, login, signup, logout, sessionExpired])
+    username, role, isAdmin: role === 'ADMIN', isLoading, login, signup, logout,
+    sessionExpired, refreshCurrentUser,
+  }), [username, role, isLoading, login, signup, logout, sessionExpired, refreshCurrentUser])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

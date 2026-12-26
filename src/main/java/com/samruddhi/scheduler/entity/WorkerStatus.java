@@ -6,5 +6,8 @@ public enum WorkerStatus {
 
     INACTIVE,
 
-    OFFLINE
+    OFFLINE,
+
+    /** Still heartbeating but not selected for new leases; draining in-flight work. */
+    DRAINING
 }

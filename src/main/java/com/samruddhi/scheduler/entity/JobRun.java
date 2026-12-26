@@ -87,14 +87,42 @@ public class JobRun {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Column(name = "exhausted_at")
+    private LocalDateTime exhaustedAt;
+
+    /** Final failure category for a dead-lettered terminal run. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "failure_category", length = 32)
+    private FailureCategory failureCategory;
+
+    /** Non-null when the run is in the dead-letter state (FAILED/EXHAUSTED). */
+    @Column(name = "dead_lettered_at")
+    private LocalDateTime deadLetteredAt;
+
+    @Column(name = "dead_letter_reason", columnDefinition = "TEXT")
+    private String deadLetterReason;
+
+    /** Wall‑clock span from first attempt start to last attempt end, ms; null when no attempts. */
+    @Column(name = "duration_ms")
+    private Long durationMs;
+
+    /** First attempt start (UTC); null before the first attempt or when no attempts exist. */
+    @Column(name = "started_at")
+    private LocalDateTime startedAt;
+
+    /** Last finished attempt end (UTC); null while no attempt has finished. */
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
     @PrePersist
     public void onCreate() {
         LocalDateTime now = LocalDateTime.now();
         if (createdAt == null) createdAt = now;
         updatedAt = now;
-        if (attemptCount == null) attemptCount = 0;
         if (fencing == null) fencing = 0L;
+        if (attemptCount == null) attemptCount = 0;
         if (status == null) status = RunStatus.QUEUED;
+        // durationMs / startedAt / completedAt are left null until a back‑fill migration runs.
     }
 
     @PreUpdate

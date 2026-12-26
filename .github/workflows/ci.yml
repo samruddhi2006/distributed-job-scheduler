@@ -22,10 +22,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Node 20
+      - name: Set up Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -43,6 +43,9 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      - name: Validate OpenAPI artifact
+        run: npx --yes @redocly/cli@latest lint --extends=minimal ../documentation/openapi.json
 
       - name: Publish Vitest coverage
         if: always()
@@ -89,18 +92,18 @@ jobs:
           cache-path: ~/.m2
 
       - name: Compile
-        run: ./mvnw -B compile
+        run: mvn -B compile
 
       - name: Integration tests (Testcontainers, needs Docker)
         # Run only when the runner supports Docker-in-the-runner.
         # Testcontainers integration tests self-skip unless -Dci.it=true.
-        run: ./mvnw -B test
+        run: mvn -B test -Dci.it=true -Dspring.datasource.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dspring.datasource.username=ci_user -Dspring.datasource.password=ci_test_password
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
 
       - name: Flyway migrate (PostgreSQL service)
         run: |
-          ./mvnw -B flyway:migrate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
+          mvn -B flyway:migrate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
         env:
           flyway_url: jdbc:postgresql://localhost:5432/job_scheduler_ci
           flyway_user: ci_user
@@ -108,7 +111,7 @@ jobs:
 
       - name: Flyway validate (PostgreSQL service)
         run: |
-          ./mvnw -B flyway:validate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
+          mvn -B flyway:validate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
         env:
           flyway_url: jdbc:postgresql://localhost:5432/job_scheduler_ci
           flyway_user: ci_user
@@ -116,7 +119,7 @@ jobs:
 
       - name: Flyway info (PostgreSQL service)
         run: |
-          ./mvnw -B flyway:info -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
+          mvn -B flyway:info -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
         env:
           flyway_url: jdbc:postgresql://localhost:5432/job_scheduler_ci
           flyway_user: ci_user
@@ -126,7 +129,7 @@ jobs:
         run: docker compose config --quiet
 
       - name: Build backend Docker image
-        run: ./mvnw -B jib -DskipTests || docker build -t scheduler-image .
+        run: mvn -B jib -DskipTests || docker build -t scheduler-image .
 
   # ------------------------------------------------------------------
   # Docker Compose Validation

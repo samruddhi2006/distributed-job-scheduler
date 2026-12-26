@@ -49,7 +49,8 @@ class RunControllerTest {
 
     @Test
     void oversizedPageIs400() throws Exception {
-        when(runOpsService.searchRuns(any(), any(), any(), any(), any(), anyInt(), anyInt()))
+        when(runOpsService.searchRuns(any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenThrow(new IllegalArgumentException("size must be 1..100"));
         mockMvc.perform(get("/runs").header("Authorization", BASIC)
                         .param("page", "0").param("size", "500"))
@@ -59,7 +60,8 @@ class RunControllerTest {
 
     @Test
     void negativePageIs400() throws Exception {
-        when(runOpsService.searchRuns(any(), any(), any(), any(), any(), anyInt(), anyInt()))
+        when(runOpsService.searchRuns(any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenThrow(new IllegalArgumentException("page must be >= 0"));
         mockMvc.perform(get("/runs").header("Authorization", BASIC)
                         .param("page", "-1"))
@@ -70,7 +72,8 @@ class RunControllerTest {
     void searchReturnsEnvelope() throws Exception {
         var page = PaginatedResponse.<JobRunResponse>builder()
                 .items(List.of(run())).page(0).size(20).totalElements(1).totalPages(1).build();
-        when(runOpsService.searchRuns(any(), any(), any(), any(), any(), eq(0), eq(20))).thenReturn(page);
+        when(runOpsService.searchRuns(any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), eq(0), eq(20))).thenReturn(page);
         mockMvc.perform(get("/runs").header("Authorization", BASIC))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
@@ -87,11 +90,24 @@ class RunControllerTest {
 
     @Test
     void ineligibleRetryIs409() throws Exception {
-        when(runOpsService.retryRun(eq(1L), anyString()))
+        when(runOpsService.retryRun(eq(1L), anyString(), anyBoolean(), anyBoolean(), any()))
                 .thenThrow(new IllegalStateException("Run 1 is RUNNING; only FAILED/CANCELLED runs can be retried"));
         mockMvc.perform(post("/runs/1/retry").header("Authorization", BASIC))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void adminOverrideRetryForwardsFlagsAndReason() throws Exception {
+        when(runOpsService.retryRun(eq(1L), anyString(), eq(true), eq(true), eq("fixed job config")))
+                .thenReturn(com.samruddhi.scheduler.entity.JobRun.builder().id(1L).build());
+        when(runOpsService.toResponse(any())).thenReturn(run());
+        mockMvc.perform(post("/runs/1/retry").header("Authorization", BASIC)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"overrideExhausted\":true,\"reason\":\"fixed job config\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value(
+                        org.hamcrest.Matchers.containsString("override")));
     }
 
     @Test
@@ -124,11 +140,49 @@ class RunControllerTest {
     void attemptSearchReturnsEnvelope() throws Exception {
         var page = PaginatedResponse.<com.samruddhi.scheduler.dto.JobAttemptSummary>builder()
                 .items(List.of()).page(0).size(20).totalElements(0).totalPages(0).build();
-        when(runOpsService.searchAttempts(any(), any(), any(), any(), any(), eq(0), eq(20))).thenReturn(page);
+        when(runOpsService.searchAttempts(any(), any(), any(), any(), any(), any(), any(), eq(0), eq(20)))
+                .thenReturn(page);
         mockMvc.perform(get("/runs/attempts").header("Authorization", BASIC))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.totalElements").value(0));
+    }
+
+    @Test
+    void deadLetterAndFailureSummaryEndpointsReturnEnvelopes() throws Exception {
+        var page = PaginatedResponse.<JobRunResponse>builder()
+                .items(List.of()).page(0).size(20).totalElements(0).totalPages(0).build();
+        when(runOpsService.listDeadLetters(any(), any(), eq(0), eq(20))).thenReturn(page);
+        mockMvc.perform(get("/runs/dead-letters").header("Authorization", BASIC)
+                        .param("failureCategory", "TRANSIENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        var summary = com.samruddhi.scheduler.dto.FailureSummaryResponse.builder()
+                .totalAttemptFailures(3).deadLetteredRuns(2).retryingRuns(1)
+                .failuresByCategory(List.of()).deadLettersByCategory(List.of()).build();
+        when(runOpsService.failureSummary()).thenReturn(summary);
+        mockMvc.perform(get("/runs/failures/summary").header("Authorization", BASIC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.deadLetteredRuns").value(2));
+    }
+
+    @Test
+    void badFailureCategoryFilterIs400() throws Exception {
+        mockMvc.perform(get("/runs").header("Authorization", BASIC)
+                        .param("failureCategory", "NOT_A_CATEGORY"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void unsupportedSortIs400() throws Exception {
+        when(runOpsService.searchRuns(any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), eq("drop"), any(), anyInt(), anyInt()))
+                .thenThrow(new IllegalArgumentException("Unsupported sort field: drop"));
+        mockMvc.perform(get("/runs").header("Authorization", BASIC)
+                        .param("sort", "drop"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

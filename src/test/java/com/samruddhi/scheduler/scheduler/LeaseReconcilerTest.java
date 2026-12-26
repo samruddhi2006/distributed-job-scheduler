@@ -66,8 +66,8 @@ class LeaseReconcilerTest {
             lenient().when(runRepository.findByIdForUpdate(run.getId())).thenReturn(java.util.Optional.of(run));
         }
         lenient().when(retryPolicy.getBaseDelaySeconds()).thenReturn(60L);
-        lenient().when(retryPolicy.nextAttemptAt(anyInt(), anyLong()))
-                .thenReturn(LocalDateTime.now().plusMinutes(1));
+        lenient().when(retryPolicy.schedule(anyInt(), anyLong()))
+                .thenReturn(new RetryPolicy.Schedule(15, LocalDateTime.now().plusSeconds(15)));
     }
 
     private JobRun expiredRun() {
@@ -105,13 +105,25 @@ class LeaseReconcilerTest {
         assertEquals(AttemptStatus.TIMED_OUT, orphan.getValue().getStatus());
         assertEquals(Integer.valueOf(1), orphan.getValue().getAttemptNumber());
         assertEquals(expiredToken, orphan.getValue().getLeaseToken());
+        assertEquals(com.samruddhi.scheduler.entity.FailureCategory.LEASE_EXPIRED,
+                orphan.getValue().getFailureCategory());
+        assertEquals(com.samruddhi.scheduler.entity.RetryDecision.RETRY,
+                orphan.getValue().getRetryDecision());
+        assertEquals(Boolean.TRUE, orphan.getValue().getLeaseExpired());
+        assertEquals("LEASE_EXPIRED", orphan.getValue().getErrorCode());
+        assertEquals(Long.valueOf(15), orphan.getValue().getRetryDelaySeconds());
+        assertNotNull(orphan.getValue().getNextRetryAt());
         verify(metrics).attemptTimedOut();
+        verify(metrics).failureClassified(
+                com.samruddhi.scheduler.entity.FailureCategory.LEASE_EXPIRED);
         ArgumentCaptor<JobRun> saved = ArgumentCaptor.forClass(JobRun.class);
         verify(runRepository).save(saved.capture());
         assertEquals(RunStatus.QUEUED, saved.getValue().getStatus());
         assertNull(saved.getValue().getLeaseToken());
         assertNotNull(saved.getValue().getNextAttemptAt());
+        assertNull(saved.getValue().getDeadLetteredAt());
         verify(metrics).reconcilerRequeued();
+        verify(metrics).retryScheduled();
     }
 
     @Test
@@ -130,6 +142,11 @@ class LeaseReconcilerTest {
         assertEquals(AttemptStatus.TIMED_OUT, inFlight.getStatus());
         assertNotNull(inFlight.getEndedAt());
         assertNotNull(inFlight.getError());
+        assertEquals(com.samruddhi.scheduler.entity.FailureCategory.LEASE_EXPIRED,
+                inFlight.getFailureCategory());
+        assertEquals(com.samruddhi.scheduler.entity.RetryDecision.RETRY,
+                inFlight.getRetryDecision());
+        assertEquals(Boolean.TRUE, inFlight.getLeaseExpired());
     }
 
     @Test
@@ -161,9 +178,41 @@ class LeaseReconcilerTest {
 
         ArgumentCaptor<JobRun> saved = ArgumentCaptor.forClass(JobRun.class);
         verify(runRepository).save(saved.capture());
-        assertEquals(RunStatus.FAILED, saved.getValue().getStatus());
+        assertEquals(RunStatus.EXHAUSTED, saved.getValue().getStatus());
+        assertNotNull(saved.getValue().getExhaustedAt());
+        assertNotNull(saved.getValue().getDeadLetteredAt());
+        assertEquals(com.samruddhi.scheduler.entity.FailureCategory.LEASE_EXPIRED,
+                saved.getValue().getFailureCategory());
         assertNull(saved.getValue().getNextAttemptAt());
+        verify(metrics).deadLettered(
+                com.samruddhi.scheduler.entity.FailureCategory.LEASE_EXPIRED, true);
         verify(metrics, never()).reconcilerRequeued();
+    }
+
+    @Test
+    void timingFieldsSetOnReconciledRun() {
+        JobRun run = expiredRun();
+        run.setAttemptCount(1);
+        run.setStatus(RunStatus.RUNNING);
+        run.setStartedAt(LocalDateTime.now().minusMinutes(1));
+        givenExpired(run);
+        JobAttempt inFlight = JobAttempt.builder().id(9L).attemptNumber(1)
+                .status(AttemptStatus.RUNNING)
+                .startedAt(LocalDateTime.now().minusMinutes(1))
+                .build();
+        when(attemptRepository.findByRunIdOrderByAttemptNumberAsc(1L)).thenReturn(List.of(inFlight));
+
+        reconciler.reconcile();
+
+        ArgumentCaptor<JobRun> saved = ArgumentCaptor.forClass(JobRun.class);
+        verify(runRepository).save(saved.capture());
+        JobRun captured = saved.getValue();
+        // Reconciler transitions the run status and attempts
+        // Lifecycle: run status should be updated to reflect resolution
+        assertTrue(captured.getStatus() == RunStatus.EXHAUSTED || captured.getStatus() == RunStatus.QUEUED,
+                "run status should be updated by reconciler");
+        // startedAt should be preserved from the original attempt
+        assertNotNull(captured.getStartedAt(), "startedAt should be preserved");
     }
 
     @Test

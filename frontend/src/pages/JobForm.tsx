@@ -56,7 +56,7 @@ export default function JobForm({ mode }: { mode: 'new' | 'edit' }) {
         name: existing.data.name,
         description: existing.data.description ?? '',
         type: existing.data.type,
-        scheduleExpression: existing.data.scheduleExpression,
+        scheduleExpression: existing.data.scheduleExpression ?? '',
         status: existing.data.status === 'COMPLETED' || existing.data.status === 'FAILED' ? 'PAUSED' : existing.data.status,
         timezone: existing.data.timezone ?? 'UTC',
         maxRetries: existing.data.maxRetries,

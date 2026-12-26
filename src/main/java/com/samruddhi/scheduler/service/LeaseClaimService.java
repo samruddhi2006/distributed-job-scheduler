@@ -3,12 +3,19 @@ package com.samruddhi.scheduler.service;
 import com.samruddhi.scheduler.entity.JobRun;
 import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.entity.Worker;
+import com.samruddhi.scheduler.entity.WorkerLiveness;
+import com.samruddhi.scheduler.entity.WorkerStatus;
 import com.samruddhi.scheduler.metrics.SchedulerMetrics;
 import com.samruddhi.scheduler.repository.JobAttemptRepository;
 import com.samruddhi.scheduler.repository.JobRepository;
 import com.samruddhi.scheduler.repository.JobRunRepository;
+import com.samruddhi.scheduler.repository.WorkerRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import com.samruddhi.scheduler.service.AuditService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,14 +49,29 @@ public class LeaseClaimService {
     private final JobRunRepository runRepository;
     private final JobAttemptRepository attemptRepository;
     private final JobRepository jobRepository;
+    private final WorkerRepository workerRepository;
     private final SchedulerMetrics metrics;
+    private final AuditService audit;
+
+    @Value("${scheduler.lease-seconds:60}")
+    private long leaseSeconds = LEASE_SECONDS;
+
+    @jakarta.annotation.PostConstruct
+    void validateLeaseConfiguration() {
+        if (leaseSeconds < 1) {
+            throw new IllegalArgumentException("scheduler.lease-seconds must be >= 1");
+        }
+    }
 
     public LeaseClaimService(JobRunRepository runRepository, JobAttemptRepository attemptRepository,
-                             JobRepository jobRepository, SchedulerMetrics metrics) {
+                             JobRepository jobRepository, WorkerRepository workerRepository,
+                             SchedulerMetrics metrics, AuditService audit) {
         this.runRepository = runRepository;
         this.attemptRepository = attemptRepository;
         this.jobRepository = jobRepository;
+        this.workerRepository = workerRepository;
         this.metrics = metrics;
+        this.audit = audit;
     }
 
     /**
@@ -66,10 +88,19 @@ public class LeaseClaimService {
      */
     @Transactional
     public Optional<Claim> claimDueRunForJob(Long jobId, Long runId, Worker worker, boolean allowOverlap) {
-        // Best-effort fast path is intentionally NOT done here: any non-locking
-        // pre-check would reintroduce the check-then-act race this method closes.
-        if (jobRepository.findByIdForUpdate(jobId).isEmpty()) return Optional.empty();
-        Optional<Claim> claimed = claimDueRun(runId, worker);
+        // Lock order stays job -> worker -> run. The worker lock serializes
+        // concurrent capacity checks so two claims cannot overbook one worker.
+        Optional<com.samruddhi.scheduler.entity.Job> jobOpt = jobRepository.findByIdForUpdate(jobId);
+        if (jobOpt.isEmpty()) return Optional.empty();
+        Optional<Worker> lockedOpt = workerRepository.findByIdForUpdate(worker.getId());
+        if (lockedOpt.isEmpty()) return Optional.empty();
+        Worker locked = lockedOpt.get();
+        if (!isAssignable(locked, jobOpt.get().getType()) || !hasCapacity(locked)) {
+            log.debug("Claim rejected for run {}: worker {} not healthy/capable/capacity-available",
+                    runId, locked.getWorkerName());
+            return Optional.empty();
+        }
+        Optional<Claim> claimed = claimDueRun(runId, locked);
         if (claimed.isEmpty()) return Optional.empty();
         if (!allowOverlap && hasSiblingActiveRun(jobId, runId)) {
             // Lost the overlap race: undo this claim without consuming the
@@ -79,6 +110,21 @@ public class LeaseClaimService {
             return Optional.empty();
         }
         return claimed;
+    }
+
+    static boolean isAssignable(Worker worker, com.samruddhi.scheduler.entity.JobType type) {
+        return worker != null
+                && worker.isEnabled()
+                && !worker.isDraining()
+                && worker.getStatus() == WorkerStatus.ACTIVE
+                && worker.getLiveness() == WorkerLiveness.ONLINE
+                && WorkerSelectionService.supportsType(worker.getCapabilities(), type);
+    }
+
+    private boolean hasCapacity(Worker worker) {
+        Integer max = worker.getMaxConcurrency();
+        if (max == null || max <= 0) return true;
+        return runRepository.countByOwnerWorkerIdAndStatus(worker.getId(), RunStatus.RUNNING) < max;
     }
 
     private boolean hasSiblingActiveRun(Long jobId, Long runId) {
@@ -96,25 +142,35 @@ public class LeaseClaimService {
     /** Atomically claims a QUEUED+due run for an already-selected worker. */
     @Transactional
     public Optional<Claim> claimDueRun(Long runId, Worker worker) {
-        Optional<JobRun> opt = runRepository.findByIdForUpdate(runId);
-        if (opt.isEmpty()) return Optional.empty();
-        JobRun run = opt.get();
-        if (run.getStatus() != RunStatus.QUEUED) return Optional.empty();
-        if (run.getNextAttemptAt() != null && run.getNextAttemptAt().isAfter(LocalDateTime.now())) {
-            return Optional.empty();
+        var timer = metrics.startClaimTimer();
+        try {
+            Optional<JobRun> opt = runRepository.findByIdForUpdate(runId);
+            if (opt.isEmpty()) return Optional.empty();
+            JobRun run = opt.get();
+            if (run.getStatus() != RunStatus.QUEUED) return Optional.empty();
+            if (Boolean.TRUE.equals(run.getCancelRequested())) return Optional.empty();
+            if (run.getNextAttemptAt() != null && run.getNextAttemptAt().isAfter(LocalDateTime.now())) {
+                return Optional.empty();
+            }
+            UUID token = UUID.randomUUID();
+            run.setStatus(RunStatus.RUNNING);
+            run.setOwnerWorker(worker);
+            run.setLeaseToken(token);
+            run.setFencing(run.getFencing() == null ? 1 : run.getFencing() + 1);
+            run.setLeaseExpiresAt(LocalDateTime.now().plusSeconds(leaseSeconds));
+            run.setAttemptCount((run.getAttemptCount() == null ? 0 : run.getAttemptCount()) + 1);
+            runRepository.save(run);
+            metrics.runClaimed();
+            log.info("Claimed run {} for worker {} (fencing={}, attempt={})",
+                    runId, worker.getWorkerName(), run.getFencing(), run.getAttemptCount());
+            String actor = worker != null ? worker.getWorkerName() : "system";
+            if (audit != null) {
+                audit.audit(actor, "run.claimed", "run", runId, null);
+            }
+            return Optional.of(new Claim(runId, token, run.getFencing(), run.getAttemptCount()));
+        } finally {
+            metrics.stopClaimTimer(timer);
         }
-        UUID token = UUID.randomUUID();
-        run.setStatus(RunStatus.RUNNING);
-        run.setOwnerWorker(worker);
-        run.setLeaseToken(token);
-        run.setFencing(run.getFencing() == null ? 1 : run.getFencing() + 1);
-        run.setLeaseExpiresAt(LocalDateTime.now().plusSeconds(LEASE_SECONDS));
-        run.setAttemptCount((run.getAttemptCount() == null ? 0 : run.getAttemptCount()) + 1);
-        runRepository.save(run);
-        metrics.runClaimed();
-        log.info("Claimed run {} for worker {} (fencing={}, attempt={})",
-                runId, worker.getWorkerName(), run.getFencing(), run.getAttemptCount());
-        return Optional.of(new Claim(runId, token, run.getFencing(), run.getAttemptCount()));
     }
 
     /**
@@ -137,13 +193,31 @@ public class LeaseClaimService {
             log.warn("Unsent-release rejected for run {} (attempt {} already recorded)", runId, reserved);
             return false;
         }
+        run.setAttemptCount(Math.max(0, reserved - 1));
+        run.setLeaseToken(null);
+        run.setOwnerWorker(null);
+        run.setLeaseExpiresAt(null);
+        if (Boolean.TRUE.equals(run.getCancelRequested())) {
+            // No request reached the worker, so cancellation can complete
+            // durably without waiting for a lease to expire.
+            run.setStatus(RunStatus.CANCELLED);
+            run.setNextAttemptAt(null);
+            runRepository.save(run);
+            log.info("Released unsent claim for run {} to CANCELLED (cancel requested)", runId);
+            String actor = run.getOwnerWorker() != null ? run.getOwnerWorker().getWorkerName() : "system";
+            if (audit != null) {
+                audit.audit(actor, "run.release", "run", runId, null);
+            }
+            return true;
+        }
         run.setStatus(RunStatus.QUEUED);
         run.setNextAttemptAt(LocalDateTime.now());
-        run.setOwnerWorker(null);
-        run.setLeaseToken(null);
-        run.setAttemptCount(Math.max(0, reserved - 1));
         runRepository.save(run);
         log.info("Released unsent claim for run {} (slot {} restored)", runId, reserved);
+        if (audit != null) {
+            String actor = run.getOwnerWorker() != null ? run.getOwnerWorker().getWorkerName() : "system";
+            audit.audit(actor, "run.release", "run", runId, null);
+        }
         return true;
     }
 
@@ -160,14 +234,28 @@ public class LeaseClaimService {
         JobRun run = opt.get();
         if (run.getStatus() != RunStatus.RUNNING) {
             log.warn("Lease renew rejected for run {} (status={}, not RUNNING)", runId, run.getStatus());
+            metrics.leaseRenewalRejected();
             return false;
         }
         if (!token.equals(run.getLeaseToken())) {
             log.warn("Lease renew rejected for run {} (stale token)", runId);
+            metrics.leaseRenewalRejected();
             return false;
         }
-        run.setLeaseExpiresAt(LocalDateTime.now().plusSeconds(LEASE_SECONDS));
+        if (Boolean.TRUE.equals(run.getCancelRequested())) {
+            // Cancellation revokes future renewals; the lease drains naturally
+            // and the reconciler/ack converges the run to CANCELLED.
+            log.info("Lease renew rejected for run {} (cancel requested)", runId);
+            metrics.leaseRenewalRejected();
+            return false;
+        }
+        run.setLeaseExpiresAt(LocalDateTime.now().plusSeconds(leaseSeconds));
         runRepository.save(run);
+        metrics.leaseRenewed();
+        if (audit != null) {
+            String actor = run.getOwnerWorker() != null ? run.getOwnerWorker().getWorkerName() : "system";
+            audit.audit(actor, "run.lease_renewed", "run", runId, null);
+        }
         return true;
     }
 

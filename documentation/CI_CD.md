@@ -2,7 +2,7 @@
 
 ## Overview
 
-This project uses GitHub Actions for continuous integration and deployment. The CI workflow runs on every push to the `master` and `develop` branches, and on every pull request targeting those branches.
+This project uses GitHub Actions for continuous integration. The CI workflow runs on every push to the `master` and `develop` branches, and on every pull request targeting those branches. **Note: No deployment job exists in the workflow yet** - the `pull-request` job is a placeholder (`echo "PR validation run"`).
 
 ## Workflow File
 
@@ -22,7 +22,7 @@ This project uses GitHub Actions for continuous integration and deployment. The 
 | Step | Command | Purpose |
 |------|---------|---------|
 | Checkout | `actions/checkout@v4` | Retrieve source code |
-| Set up Node | `actions/setup-node@v4` | Node.js 20, npm cache |
+| Set up Node | `actions/setup-node@v4` | Node.js 22, npm cache |
 | Install | `npm ci` | Lockfile-based clean install |
 | TypeScript validation | `npx tsc --noEmit` | Type-check the source |
 | Lint | `npm run lint` | Code linting |
@@ -43,17 +43,17 @@ This project uses GitHub Actions for continuous integration and deployment. The 
 | Checkout | `actions/checkout@v4` | Retrieve source code |
 | Set up Java 17 | `actions/setup-java@v4` | Temurin distribution, Maven cache at `~/.m2` |
 | Compile | `./mvnw -B compile` | Compile production Java classes |
-| Unit tests | `./mvnw -B test` | Run unit test suite (excludes ITs) |
+| Unit tests + ITs | `./mvnw -B test` | Run test suite (surefire includes `**/*IT.java`; ITs excluded by default via `-Dci.it=false`) |
 | Flyway validate + info (PostgreSQL service) | `./mvnw -B flyway:validate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password` <br> `./mvnw -B flyway:info -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password` | Verify checked-in migrations can be applied to a fresh CI database and report migration status. Uses disposable CI-only credentials; passwords are never printed in logs. |
 | Check Docker Compose | `docker compose config --quiet` | Validate Compose config syntax |
 | Build backend image | `./mvnw -B jib -DskipTests || docker build -t scheduler-image .` | Build scheduler Docker image |
-| Publish reports | `actions/upload-artifact@v4` | Upload Surefire HTML reports (30-day retention) |
+| Publish reports | (no surefire artifact uploaded) | Backend CI does not upload Surefire reports; coverage artifacts are frontend-only |
 
 ### Test Selection
 
-- `mvn test` runs only non-integration tests
-- Integration tests (`*IT.java`) are gated by `mvn verify -Dci.it=true`
-- Surefire includes `**/Test*.java`, `**/*Test.java`, `**/*Tests.java`, `**/*TestCase.java`, `**/*IT.java`
+- `./mvnw -B test` runs the full test suite including unit tests and, when `-Dci.it=true` is set, integration tests (`*IT.java`).
+- Integration tests are gated: by default `-Dci.it=false`, so only unit tests run on every PR. Set `‑Dci.it=true` to run integration tests (Testcontainers).
+- Surefire includes `**/Test*.java`, `**/*Test.java`, `**/*Tests.java`, `**/*TestCase.java`, `**/*IT.java`.
 
 ### Artifacts
 
@@ -122,7 +122,7 @@ permissions:
 
 ## Action Pinning
 
-All third-party GitHub Actions are pinned to stable versions or immutable commit SHAs:
+All third-party GitHub Actions are pinned to stable versions:
 
 | Action | Version | Pinning |
 |--------|---------|---------|
@@ -147,106 +147,3 @@ This CI configuration is designed for GitHub's free tier (public or private repo
 - **No CI container minutes** beyond free-tier limits
 - **Testcontainers Ryuk** disabled (`TESTCONTAINERS_RYUK_DISABLED: "true"`) to reduce container lifecycle overhead
 - **Docker Compose validation** uses offline checks where possible
-
-## Action Pinning
-
-All third-party GitHub Actions are pinned to stable versions or immutable commit SHAs:
-
-| Action | Version | Pinning |
-|--------|---------|---------|
-| `actions/checkout` | v4 | `@v4` (semantic versioning) |
-| `actions/setup-node` | v4 | `@v4` (semantic versioning) |
-| `actions/setup-java` | v4 | `@v4` (semantic versioning) |
-| `actions/upload-artifact` | v4 | `@v4` (semantic versioning) |
-
-### Why Pinning Matters
-
-- Prevents unexpected behavior from upstream action changes
-- Ensures reproducible CI across time
-- Vulnerability CVEs are tracked per-version
-- Major version bumps require explicit update
-
-## Flyway CI Configuration
-
-### Background
-
-The previous GitHub Actions `backend` job ran `./mvnw -B flyway:info` without a running PostgreSQL service, causing the error:
-
-```
-FlywayException: Unable to connect to the database.
-Configure the url, user and password!
-```
-
-This occurred because Spring Boot datasource properties (`application.yaml`) are **not** automatically available to the standalone Flyway Maven plugin. The Flyway plugin requires explicit connection configuration.
-
-### Solution
-
-The updated workflow (`.github/workflows/ci.yml`) adds a PostgreSQL 16 service container and passes explicit Flyway properties:
-
-```yaml
-services:
-  postgres:
-    image: postgres:16
-    env:
-      POSTGRES_DB: job_scheduler_ci
-      POSTGRES_USER: ci_user
-      POSTGRES_PASSWORD: ci_test_password
-    ports:
-      - 5432:5432
-    options: >-
-      --health-cmd pg_isready -U ci_user -d job_scheduler_ci
-      --health-interval 10s
-      --health-timeout 5s
-      --health-retries 5
-```
-
-The Flyway Maven goals use Maven command-line properties:
-
-```powershell
-# Validate migrations on fresh CI database
-./mvnw -B flyway:validate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
-
-# Report migration status
-./mvnw -B flyway:info -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
-```
-
-### Credentials
-
-- **Disposable CI credentials only**: `ci_user` / `ci_test_password`
-- **Never production credentials**: `REQUIRE_STRONG_SECRETS=true` in production
-- **Not committed**: `.env` files are gitignored; GitHub Actions secrets are not used for these CI credentials
-- **Not printed in logs**: The `env:` block in the workflow step stores them as masked environment variables
-
-### Difference: Application vs Standalone Flyway
-
-| Aspect | Spring Boot `application.yaml` | Standalone Flyway Maven Plugin |
-|--------|-------------------------------|-------------------------------|
-| `flyway.url` | Not used; `${DB_URL:jdbc:postgresql://localhost:5432/job_scheduler}` | Required: `jdbc:postgresql://localhost:5432/job_scheduler_ci` |
-| `flyway.user` | Not used; `${DB_USER:postgres}` | Required: `ci_user` |
-| `flyway.password` | Not used; `${DB_PASS:admin}` | Required: `ci_test_password` |
-| Locations | `flyway.locations` property or `src/main/resources/db/migration/` | Auto-detects `classpath:/db/migration/` |
-| Baseline | `spring.flyway.baseline-on-migrate` | `flyway.baseline-on-migrate` (not used in CI) |
-
-### Local CI Equivalent (updated)
-
-```powershell
-# Frontend
-cd frontend
-npm ci
-npm run lint
-npx tsc --noEmit
-npm test
-npm run build
-
-# Backend
-.\mvnw compile
-.\mvnw test
-
-# Flyway CI checks (requires PostgreSQL running locally on port 5432)
-./mvnw -B flyway:validate -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
-./mvnw -B flyway:info -Dflyway.url=jdbc:postgresql://localhost:5432/job_scheduler_ci -Dflyway.user=ci_user -Dflyway.password=ci_test_password
-
-# Docker Compose validation
-docker compose config --quiet
-docker compose build
-```

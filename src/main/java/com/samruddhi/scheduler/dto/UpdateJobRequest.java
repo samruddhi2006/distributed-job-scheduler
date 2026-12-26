@@ -1,5 +1,6 @@
 package com.samruddhi.scheduler.dto;
 
+import com.samruddhi.scheduler.entity.IntervalUnit;
 import com.samruddhi.scheduler.entity.JobStatus;
 import com.samruddhi.scheduler.entity.JobType;
 import jakarta.validation.constraints.Min;
@@ -19,8 +20,14 @@ public class UpdateJobRequest {
     @NotNull
     private JobType type;
 
-    @NotBlank
+    /** Cron expression; required for CRON jobs, must be blank for INTERVAL/ONCE jobs. */
     private String scheduleExpression;
+
+    /** Fixed-rate interval magnitude; required for INTERVAL jobs. */
+    private Integer intervalValue;
+
+    /** Fixed-rate interval unit; required for INTERVAL jobs. */
+    private IntervalUnit intervalUnit;
 
     @NotNull
     private JobStatus status;
@@ -39,6 +46,8 @@ public class UpdateJobRequest {
 
     @Min(1)
     private Integer timeoutSeconds;
+
+    private String misfirePolicy;
 
     /**
      * Optional optimistic-locking version from a prior GET. When present and

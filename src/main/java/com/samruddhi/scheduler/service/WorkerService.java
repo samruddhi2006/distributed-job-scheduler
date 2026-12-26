@@ -2,15 +2,21 @@
 
 import com.samruddhi.scheduler.dto.CreateWorkerRequest;
 import com.samruddhi.scheduler.dto.WorkerResponse;
+import com.samruddhi.scheduler.entity.JobType;
 import com.samruddhi.scheduler.entity.Worker;
+import com.samruddhi.scheduler.entity.WorkerLiveness;
 import com.samruddhi.scheduler.entity.WorkerStatus;
 import com.samruddhi.scheduler.exception.ResourceNotFoundException;
 import com.samruddhi.scheduler.repository.WorkerRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 @Service
 public class WorkerService {
@@ -49,62 +55,85 @@ public class WorkerService {
     /** Upsert with creation flag so the API can return 201 vs 200 honestly. */
     @Transactional
     public Registration registerWorkerDetailed(CreateWorkerRequest request) {
+        String workerName = requireNonBlank(request.getWorkerName(), "workerName");
+        String host = requireNonBlank(request.getHost(), "host");
+        Integer port = request.getPort();
+        if (port == null || port < 1 || port > 65535) {
+            throw new IllegalArgumentException("port must be between 1 and 65535");
+        }
 
-        boolean created = workerRepository.findByWorkerName(request.getWorkerName()).isEmpty();
-        Worker worker =
-                workerRepository.findByWorkerName(
-                                request.getWorkerName()
-                        )
-                        .orElse(
-                                Worker.builder()
-                                        .workerName(
-                                                request.getWorkerName()
-                                        )
-                                        .host(
-                                                request.getHost()
-                                        )
-                                        .port(
-                                                request.getPort()
-                                        )
-                                        .status(
-                                                WorkerStatus.ACTIVE
-                                        )
-                                        .build()
-                        );
+        Optional<Worker> existing = workerRepository.findByWorkerName(workerName);
+        boolean created = existing.isEmpty();
+        Worker worker = existing.orElseGet(() -> Worker.builder()
+                .workerName(workerName)
+                .host(host)
+                .port(port)
+                .build());
 
+        worker.setHost(host);
+        worker.setPort(port);
 
-        worker.setHost(
-                request.getHost()
-        );
+        // Advertised metadata refreshed only when supplied, so a heartbeat-only
+        // re-registration never wipes capabilities/version set earlier.
+        if (request.getCapabilities() != null) {
+            worker.setCapabilities(normalizeCapabilities(request.getCapabilities()));
+        }
+        if (request.getSoftwareVersion() != null) {
+            String version = request.getSoftwareVersion().strip();
+            worker.setSoftwareVersion(version.isEmpty() ? null : version);
+        }
+        if (request.getMaxConcurrency() != null) {
+            if (request.getMaxConcurrency() < 0) {
+                throw new IllegalArgumentException("maxConcurrency must be >= 0");
+            }
+            worker.setMaxConcurrency(request.getMaxConcurrency() > 0 ? request.getMaxConcurrency() : null);
+        }
 
+        // Deliberate re-registration re-enables a disabled/draining/offline worker.
+        worker.setEnabled(true);
+        worker.setDraining(false);
+        worker.setLiveness(WorkerLiveness.ONLINE);
+        worker.refreshStatus();
+        worker.setLastHeartbeat(LocalDateTime.now());
 
-        worker.setPort(
-                request.getPort()
-        );
-
-
-        worker.setStatus(
-                WorkerStatus.ACTIVE
-        );
-
-
-        worker.setLastHeartbeat(
-                LocalDateTime.now()
-        );
-
-
-        Worker savedWorker =
-                workerRepository.save(worker);
-
+        Worker savedWorker = workerRepository.save(worker);
 
         audit.audit("worker.register", "worker", savedWorker.getId(),
                 savedWorker.getWorkerName() + " " + savedWorker.getHost() + ":" + savedWorker.getPort());
 
         return new Registration(mapToResponse(savedWorker), created);
-
     }
 
     public record Registration(WorkerResponse response, boolean created) {}
+
+    /**
+     * Validate and normalize advertised capabilities to a canonical CSV of
+     * known executor types. Blank means "all types" and is stored as null.
+     */
+    static String normalizeCapabilities(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        LinkedHashSet<String> normalized = new LinkedHashSet<>();
+        for (String part : raw.split(",")) {
+            String token = part.strip().toUpperCase(Locale.ROOT);
+            if (token.isEmpty()) continue;
+            try {
+                JobType.valueOf(token);
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException(
+                        "Unsupported worker capability '" + part.strip()
+                                + "' (allowed: API, SCRIPT, DATABASE)");
+            }
+            normalized.add(token);
+        }
+        return normalized.isEmpty() ? null : String.join(",", normalized);
+    }
+
+    private static String requireNonBlank(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + " must not be blank");
+        }
+        return value.strip();
+    }
 
     /**
      * Update worker heartbeat.
@@ -129,27 +158,65 @@ public class WorkerService {
                                 )
                         );
 
-        if (worker.getStatus() == WorkerStatus.OFFLINE) {
+        if (!worker.isEnabled() || worker.getStatus() == WorkerStatus.OFFLINE
+                || worker.getLiveness() == WorkerLiveness.OFFLINE) {
             return mapToResponse(worker);
         }
 
+        worker.setLastHeartbeat(LocalDateTime.now());
+        worker.setLiveness(WorkerLiveness.ONLINE);
 
-        worker.setLastHeartbeat(
-                LocalDateTime.now()
-        );
+        // A heartbeat proves liveness, not willingness to take work: DRAINING
+        // stays DRAINING through refreshStatus().
+        worker.refreshStatus();
 
-
-        worker.setStatus(
-                WorkerStatus.ACTIVE
-        );
-
-
-        Worker updatedWorker =
-                workerRepository.save(worker);
-
+        Worker updatedWorker = workerRepository.save(worker);
 
         return mapToResponse(updatedWorker);
 
+    }
+
+    /**
+     * Drains a worker: stop selecting it for new leases while it finishes
+     * in-flight runs. Reversible by {@link #enableWorker(Long)} or re-registration.
+     */
+    @Transactional
+    public WorkerResponse drainWorker(Long id) {
+        Worker worker = workerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Worker not found with id " + id));
+        worker.setDraining(true);
+        worker.refreshStatus();
+        audit.audit("worker.drain", "worker", worker.getId(), worker.getWorkerName());
+        return mapToResponse(workerRepository.save(worker));
+    }
+
+    /**
+     * Enable/activate a worker and clear draining. A previously disabled worker
+     * stays INACTIVE until a fresh heartbeat proves liveness.
+     */
+    @Transactional
+    public WorkerResponse enableWorker(Long id) {
+        Worker worker = workerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Worker not found with id " + id));
+        worker.setEnabled(true);
+        worker.setDraining(false);
+        if (worker.getLiveness() == WorkerLiveness.OFFLINE) {
+            // Admin enable un-sticks a disabled/long-offline worker; it remains
+            // INACTIVE until the next heartbeat proves liveness.
+            worker.setLiveness(WorkerLiveness.UNKNOWN);
+        }
+        worker.refreshStatus();
+        audit.audit("worker.enable", "worker", worker.getId(), worker.getWorkerName());
+        return mapToResponse(workerRepository.save(worker));
+    }
+
+    /**
+     * Disable a worker (sticky OFFLINE). In-flight leases expire via the
+     * reconciler; explicit enable or deliberate re-registration resumes work.
+     */
+    @Transactional
+    public WorkerResponse disableWorker(Long id) {
+        return markDisabled(id, "worker.disable");
     }
 
     /**
@@ -185,8 +252,9 @@ public class WorkerService {
      */
     public List<WorkerResponse> getActiveWorkers() {
 
-        return workerRepository.findByStatus(WorkerStatus.ACTIVE)
+        return workerRepository.findByEnabledTrueAndDrainingFalseAndLiveness(WorkerLiveness.ONLINE)
                 .stream()
+                .filter(worker -> worker.getStatus() == WorkerStatus.ACTIVE)
                 .map(this::mapToResponse)
                 .toList();
 
@@ -234,16 +302,25 @@ public class WorkerService {
      */
     @Transactional
     public WorkerResponse deregisterWorker(Long id) {
+        return markDisabled(id, "worker.deregister");
+    }
+
+    private WorkerResponse markDisabled(Long id, String action) {
         Worker worker = workerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Worker not found with id " + id));
-        worker.setStatus(WorkerStatus.OFFLINE);
-        audit.audit("worker.deregister", "worker", worker.getId(), worker.getWorkerName());
+        worker.setEnabled(false);
+        worker.setDraining(false);
+        worker.setLiveness(WorkerLiveness.OFFLINE);
+        worker.refreshStatus();
+        audit.audit(action, "worker", worker.getId(), worker.getWorkerName());
         return mapToResponse(workerRepository.save(worker));
     }
 
     private WorkerResponse mapToResponse(
             Worker worker
     ) {
+        Long heartbeatAgeSeconds = worker.getLastHeartbeat() == null ? null
+                : Math.max(0, Duration.between(worker.getLastHeartbeat(), LocalDateTime.now()).getSeconds());
 
         return WorkerResponse.builder()
                 .id(worker.getId())
@@ -251,7 +328,14 @@ public class WorkerService {
                 .host(worker.getHost())
                 .port(worker.getPort())
                 .status(worker.getStatus())
+                .enabled(worker.isEnabled())
+                .draining(worker.isDraining())
+                .liveness(worker.getLiveness())
+                .heartbeatAgeSeconds(heartbeatAgeSeconds)
                 .lastHeartbeat(worker.getLastHeartbeat())
+                .capabilities(worker.getCapabilities())
+                .softwareVersion(worker.getSoftwareVersion())
+                .maxConcurrency(worker.getMaxConcurrency())
                 .createdAt(worker.getCreatedAt())
                 .updatedAt(worker.getUpdatedAt())
                 .build();

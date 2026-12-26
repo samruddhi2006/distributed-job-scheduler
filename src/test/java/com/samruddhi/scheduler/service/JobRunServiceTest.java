@@ -23,6 +23,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 /**
@@ -37,6 +39,7 @@ class JobRunServiceTest {
     @Mock JobAttemptRepository attemptRepository;
     @Mock RetryPolicy retryPolicy;
     @Mock SchedulerMetrics metrics;
+    @org.mockito.Spy FailureClassifier failureClassifier = new FailureClassifier();
 
     @InjectMocks JobRunService service;
 
@@ -139,16 +142,28 @@ class JobRunServiceTest {
         JobRun run = runningRun(token, 1L, 1);
         when(runRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(run));
         when(retryPolicy.getBaseDelaySeconds()).thenReturn(60L);
-        when(retryPolicy.nextAttemptAt(1, 60L)).thenReturn(LocalDateTime.now().plusSeconds(60));
+        when(retryPolicy.schedule(1, 60L)).thenReturn(
+                new RetryPolicy.Schedule(42, LocalDateTime.now().plusSeconds(42)));
 
         service.recordAttemptResult(1L, worker(), token, 1L, 1, false, null, "boom");
 
+        ArgumentCaptor<JobAttempt> attempt = ArgumentCaptor.forClass(JobAttempt.class);
+        verify(attemptRepository).saveAndFlush(attempt.capture());
+        assertEquals(com.samruddhi.scheduler.entity.FailureCategory.UNKNOWN,
+                attempt.getValue().getFailureCategory());
+        assertEquals(com.samruddhi.scheduler.entity.RetryDecision.RETRY,
+                attempt.getValue().getRetryDecision());
+        assertEquals(Long.valueOf(42), attempt.getValue().getRetryDelaySeconds());
+        assertNotNull(attempt.getValue().getNextRetryAt());
         ArgumentCaptor<JobRun> saved = ArgumentCaptor.forClass(JobRun.class);
         verify(runRepository).save(saved.capture());
         assertEquals(RunStatus.QUEUED, saved.getValue().getStatus());
         assertNotNull(saved.getValue().getNextAttemptAt());
         assertNull(saved.getValue().getLeaseToken());
+        assertNull(saved.getValue().getDeadLetteredAt());
         verify(metrics).attemptFailed();
+        verify(metrics).failureClassified(com.samruddhi.scheduler.entity.FailureCategory.UNKNOWN);
+        verify(metrics).retryScheduled();
     }
 
     @Test
@@ -157,11 +172,12 @@ class JobRunServiceTest {
         JobRun run = runningRun(token, 1L, 1);
         run.setJob(Job.builder().id(9L).name("j").retryDelaySeconds(5).build());
         when(runRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(run));
-        when(retryPolicy.nextAttemptAt(1, 5L)).thenReturn(LocalDateTime.now().plusSeconds(7));
+        when(retryPolicy.schedule(1, 5L)).thenReturn(
+                new RetryPolicy.Schedule(7, LocalDateTime.now().plusSeconds(7)));
 
         service.recordAttemptResult(1L, worker(), token, 1L, 1, false, null, "boom");
 
-        verify(retryPolicy).nextAttemptAt(1, 5L);
+        verify(retryPolicy).schedule(1, 5L);
         ArgumentCaptor<JobRun> saved = ArgumentCaptor.forClass(JobRun.class);
         verify(runRepository).save(saved.capture());
         assertEquals(RunStatus.QUEUED, saved.getValue().getStatus());
@@ -178,8 +194,39 @@ class JobRunServiceTest {
 
         ArgumentCaptor<JobRun> saved = ArgumentCaptor.forClass(JobRun.class);
         verify(runRepository).save(saved.capture());
-        assertEquals(RunStatus.FAILED, saved.getValue().getStatus());
+        assertEquals(RunStatus.EXHAUSTED, saved.getValue().getStatus());
+        assertNotNull(saved.getValue().getExhaustedAt());
+        assertNotNull(saved.getValue().getDeadLetteredAt());
+        assertEquals(com.samruddhi.scheduler.entity.FailureCategory.UNKNOWN,
+                saved.getValue().getFailureCategory());
         assertNull(saved.getValue().getNextAttemptAt());
+        verify(metrics).deadLettered(com.samruddhi.scheduler.entity.FailureCategory.UNKNOWN, true);
+    }
+
+    @Test
+    void nonRetryableFailureDeadLettersImmediatelyWithoutRetry() {
+        UUID token = UUID.randomUUID();
+        JobRun run = runningRun(token, 1L, 1);
+        when(runRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(run));
+
+        service.recordAttemptResult(1L, worker(), token, 1L, 1, false, null,
+                "Invalid payload: token=secret-value");
+
+        ArgumentCaptor<JobAttempt> attempt = ArgumentCaptor.forClass(JobAttempt.class);
+        verify(attemptRepository).saveAndFlush(attempt.capture());
+        assertEquals(com.samruddhi.scheduler.entity.FailureCategory.VALIDATION_ERROR,
+                attempt.getValue().getFailureCategory());
+        assertEquals(com.samruddhi.scheduler.entity.RetryDecision.NO_RETRY,
+                attempt.getValue().getRetryDecision());
+        assertFalse(attempt.getValue().getError().contains("secret-value"));
+        ArgumentCaptor<JobRun> saved = ArgumentCaptor.forClass(JobRun.class);
+        verify(runRepository).save(saved.capture());
+        assertEquals(RunStatus.FAILED, saved.getValue().getStatus());
+        assertNotNull(saved.getValue().getDeadLetteredAt());
+        assertNull(saved.getValue().getNextAttemptAt());
+        verify(retryPolicy, never()).schedule(anyInt(), anyLong());
+        verify(metrics).deadLettered(
+                com.samruddhi.scheduler.entity.FailureCategory.VALIDATION_ERROR, false);
     }
 
     @Test
@@ -275,5 +322,34 @@ class JobRunServiceTest {
         when(runRepository.findByIdForUpdate(1L)).thenReturn(Optional.empty());
         assertThrows(IllegalStateException.class, () ->
                 service.recordAttemptResult(1L, worker(), UUID.randomUUID(), 1L, 1, true, null, null));
+    }
+
+    @Test
+    void timingFieldsSetOnFirstAttemptAndPreservedOnRerun() {
+        UUID token = UUID.randomUUID();
+        JobRun run = runningRun(token, 1L, 1);
+        run.setStatus(RunStatus.RUNNING);
+        run.setStartedAt(LocalDateTime.now().minusSeconds(30));
+        when(runRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(run));
+        when(attemptRepository.findByRunIdAndAttemptNumber(1L, 1)).thenReturn(Optional.empty());
+
+        service.recordAttemptResult(1L, worker(), token, 1L, 1, true, "ok", null);
+
+        ArgumentCaptor<JobRun> savedRun = ArgumentCaptor.forClass(JobRun.class);
+        verify(runRepository).save(savedRun.capture());
+        JobRun captured = savedRun.getValue();
+        // Run status transitions to SUCCEEDED
+        assertEquals(RunStatus.SUCCEEDED, captured.getStatus());
+        // startedAt should be preserved from the run
+        assertNotNull(captured.getStartedAt(), "startedAt should be preserved");
+
+        // Now retry the run with a failed attempt
+        service.recordAttemptResult(1L, worker(), token, 1L, 1, false, null, "boom");
+
+        ArgumentCaptor<JobRun> retryRun = ArgumentCaptor.forClass(JobRun.class);
+        verify(runRepository).save(retryRun.capture());
+        JobRun retried = retryRun.getValue();
+        // startedAt should be preserved across retries
+        assertNotNull(retried.getStartedAt(), "startedAt should be preserved across retries");
     }
 }

@@ -66,7 +66,7 @@ class DueRunDispatcherTest {
         JobRun r = run(job(false));
         when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
         var selected = com.samruddhi.scheduler.dto.WorkerResponse.builder().id(7L).workerName("w").build();
-        when(selectionService.selectWorker()).thenReturn(selected);
+        when(selectionService.selectWorker(any(), any())).thenReturn(selected);
         when(workerService.getWorkerEntityById(7L)).thenReturn(Worker.builder().id(7L).workerName("w").build());
         when(claimService.claimDueRunForJob(eq(9L), eq(1L), any(), eq(true))).thenReturn(Optional.empty());
         assertFalse(dispatcher.dispatchDueRun(1L));
@@ -78,7 +78,7 @@ class DueRunDispatcherTest {
         JobRun r = run(job(false));
         when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
         var selected = com.samruddhi.scheduler.dto.WorkerResponse.builder().id(7L).workerName("w").build();
-        when(selectionService.selectWorker()).thenReturn(selected);
+        when(selectionService.selectWorker(any(), any())).thenReturn(selected);
         when(workerService.getWorkerEntityById(7L)).thenReturn(Worker.builder().id(7L).workerName("w").build());
         when(claimService.claimDueRunForJob(eq(9L), eq(1L), any(), eq(true))).thenReturn(Optional.empty());
         assertFalse(dispatcher.dispatchDueRun(1L));
@@ -99,7 +99,7 @@ class DueRunDispatcherTest {
     void leavesQueuedWhenNoWorker() {
         JobRun r = run(job(true));
         when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
-        when(selectionService.selectWorker()).thenThrow(new IllegalStateException("none"));
+        when(selectionService.selectWorker(any(), any())).thenThrow(new IllegalStateException("none"));
         assertFalse(dispatcher.dispatchDueRun(1L));
         verifyNoInteractions(claimService, workerClient);
     }
@@ -109,7 +109,7 @@ class DueRunDispatcherTest {
         JobRun r = run(job(true));
         when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
         var selected = com.samruddhi.scheduler.dto.WorkerResponse.builder().id(7L).workerName("w").build();
-        when(selectionService.selectWorker()).thenReturn(selected);
+        when(selectionService.selectWorker(any(), any())).thenReturn(selected);
         when(workerService.getWorkerEntityById(7L)).thenReturn(Worker.builder().id(7L).workerName("w").build());
         when(claimService.claimDueRunForJob(eq(9L), eq(1L), any(), anyBoolean())).thenReturn(Optional.empty());
         assertFalse(dispatcher.dispatchDueRun(1L));
@@ -121,7 +121,7 @@ class DueRunDispatcherTest {
         JobRun r = run(job(true));
         when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
         var selected = com.samruddhi.scheduler.dto.WorkerResponse.builder().id(7L).workerName("w").build();
-        when(selectionService.selectWorker()).thenReturn(selected);
+        when(selectionService.selectWorker(any(), any())).thenReturn(selected);
         Worker w = Worker.builder().id(7L).workerName("w").build();
         when(workerService.getWorkerEntityById(7L)).thenReturn(w);
         var token = java.util.UUID.randomUUID();
@@ -139,7 +139,7 @@ class DueRunDispatcherTest {
         JobRun r = run(job(true));
         when(runRepository.findRunWithJob(1L)).thenReturn(Optional.of(r));
         var selected = com.samruddhi.scheduler.dto.WorkerResponse.builder().id(7L).workerName("w").build();
-        when(selectionService.selectWorker()).thenReturn(selected);
+        when(selectionService.selectWorker(any(), any())).thenReturn(selected);
         Worker w = Worker.builder().id(7L).workerName("w").build();
         when(workerService.getWorkerEntityById(7L)).thenReturn(w);
         var token = java.util.UUID.randomUUID();

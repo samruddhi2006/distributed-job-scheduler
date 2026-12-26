@@ -2,13 +2,17 @@ package com.samruddhi.scheduler.controller;
 
 import com.samruddhi.scheduler.dto.ApiResponse;
 import com.samruddhi.scheduler.dto.CancelRunResponse;
+import com.samruddhi.scheduler.dto.FailureSummaryResponse;
 import com.samruddhi.scheduler.dto.JobAttemptResponse;
 import com.samruddhi.scheduler.dto.JobAttemptSummary;
 import com.samruddhi.scheduler.dto.JobRunResponse;
 import com.samruddhi.scheduler.dto.PaginatedResponse;
+import com.samruddhi.scheduler.dto.RetryRunRequest;
 import com.samruddhi.scheduler.entity.AttemptStatus;
 import com.samruddhi.scheduler.dto.TriggerJobRequest;
+import com.samruddhi.scheduler.entity.FailureCategory;
 import com.samruddhi.scheduler.entity.JobRun;
+import com.samruddhi.scheduler.entity.PublicStatus;
 import com.samruddhi.scheduler.entity.RunStatus;
 import com.samruddhi.scheduler.service.RunOpsService;
 import jakarta.validation.Valid;
@@ -56,13 +60,24 @@ public class RunController {
         return ResponseEntity.status(triggered.created() ? HttpStatus.CREATED : HttpStatus.OK).body(body);
     }
 
-    /** Requeues a FAILED/CANCELLED run (same identity, new attempt). */
+    /**
+     * Requeues a FAILED/EXHAUSTED/CANCELLED run (same identity, new attempt).
+     * Retrying an exhausted budget requires ADMIN plus
+     * {@code overrideExhausted=true}; the optional reason is audited.
+     */
     @PostMapping("/{id}/retry")
     public ResponseEntity<ApiResponse<JobRunResponse>> retry(
-            @PathVariable Long id, Authentication authentication) {
-        JobRun run = runOpsService.retryRun(id, actor(authentication));
+            @PathVariable Long id,
+            @RequestBody(required = false) RetryRunRequest request,
+            Authentication authentication) {
+        boolean overrideExhausted = request != null && Boolean.TRUE.equals(request.getOverrideExhausted());
+        String reason = request == null ? null : request.getReason();
+        JobRun run = runOpsService.retryRun(id, actor(authentication),
+                isAdmin(authentication), overrideExhausted, reason);
         return ResponseEntity.ok(ApiResponse.<JobRunResponse>builder()
-                .success(true).message("Run requeued successfully")
+                .success(true)
+                .message(overrideExhausted ? "Run requeued with exhausted-budget override"
+                        : "Run requeued successfully")
                 .data(runOpsService.toResponse(run)).timestamp(LocalDateTime.now()).build());
     }
 
@@ -124,11 +139,14 @@ public class RunController {
             @RequestParam(required = false) Long workerId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to,
+            @RequestParam(required = false) FailureCategory failureCategory,
+            @RequestParam(required = false) Boolean leaseExpired,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         var result = runOpsService.searchAttempts(status, jobId, workerId,
                 from == null ? null : from.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime(),
-                to == null ? null : to.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime(), page, size);
+                to == null ? null : to.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime(),
+                failureCategory, leaseExpired, page, size);
         return ResponseEntity.ok(ApiResponse.<PaginatedResponse<JobAttemptSummary>>builder()
                 .success(true).message("Attempts fetched successfully")
                 .data(result).timestamp(LocalDateTime.now()).build());
@@ -144,20 +162,54 @@ public class RunController {
     @GetMapping
     public ResponseEntity<ApiResponse<PaginatedResponse<JobRunResponse>>> search(
             @RequestParam(required = false) RunStatus status,
+            @RequestParam(required = false) PublicStatus publicStatus,
             @RequestParam(required = false) Long jobId,
             @RequestParam(required = false) Long workerId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to,
+            @RequestParam(required = false) FailureCategory failureCategory,
+            @RequestParam(required = false) Boolean deadLettered,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         // Normalize offsets to UTC instead of silently treating the wall time
         // as local: ?from=10:00+05:30 must query 04:30Z, not 10:00 local.
-        var result = runOpsService.searchRuns(status, jobId, workerId,
+        var result = runOpsService.searchRuns(status, publicStatus, jobId, workerId,
                 from == null ? null : from.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime(),
-                to == null ? null : to.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime(), page, size);
+                to == null ? null : to.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime(),
+                failureCategory, deadLettered, search, sort, direction, page, size);
         return ResponseEntity.ok(ApiResponse.<PaginatedResponse<JobRunResponse>>builder()
                 .success(true).message("Runs fetched successfully")
                 .data(result).timestamp(LocalDateTime.now()).build());
+    }
+
+    /** Dead-letter listing ordered by when runs became dead letters. */
+    @GetMapping("/dead-letters")
+    public ResponseEntity<ApiResponse<PaginatedResponse<JobRunResponse>>> deadLetters(
+            @RequestParam(required = false) FailureCategory failureCategory,
+            @RequestParam(required = false) Long jobId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        var result = runOpsService.listDeadLetters(failureCategory, jobId, page, size);
+        return ResponseEntity.ok(ApiResponse.<PaginatedResponse<JobRunResponse>>builder()
+                .success(true).message("Dead-letter runs fetched successfully")
+                .data(result).timestamp(LocalDateTime.now()).build());
+    }
+
+    @GetMapping("/failures/summary")
+    public ResponseEntity<ApiResponse<FailureSummaryResponse>> failureSummary() {
+        return ResponseEntity.ok(ApiResponse.<FailureSummaryResponse>builder()
+                .success(true).message("Failure summary fetched successfully")
+                .data(runOpsService.failureSummary())
+                .timestamp(LocalDateTime.now()).build());
+    }
+
+    private static boolean isAdmin(Authentication authentication) {
+        if (authentication == null) return false;
+        return authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ADMIN".equals(a.getAuthority()));
     }
 
     private String actor(Authentication authentication) {
